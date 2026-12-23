@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- iOS & iPadOS Web App Meta Tags for "Add to Home Screen" -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="My Budget">
+    <meta name="theme-color" content="#f8fafc">
+    <title>Simple Monthly Budget Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Load Chart.js for clean, interactive visual charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        sage: {
+                            50: '#f3f7f4',
+                            100: '#e2ede5',
+                            200: '#c5dbcc',
+                            500: '#4a8561',
+                            600: '#396b4d',
+                            700: '#2e553e',
+                        },
+                        slateBlue: {
+                            50: '#f2f6fa',
+                            100: '#e1ebf5',
+                            500: '#3f6c96',
+                            600: '#32567a',
+                            700: '#284563',
+                        },
+                        warmCoral: {
+                            50: '#fef4f2',
+                            100: '#fde5e0',
+                            500: '#d95b43',
+                            600: '#c0442d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Dynamic root font-size for farsightedness accessibility (controlled by A / A+ / A++ toggle) */
+        html {
+            font-size: 18px;
+            scroll-behavior: smooth;
+        }
+        html.font-size-lg {
+            font-size: 20px;
+        }
+        html.font-size-xl {
+            font-size: 22px;
+        }
+
+        /* Clean print styles for "Print / Save as PDF Report" */
+        @media print {
+            html {
+                font-size: 12pt !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-card {
+                box-shadow: none !important;
+                border: 1.5px solid #94a3b8 !important;
+                break-inside: avoid;
+                margin-bottom: 1rem !important;
+            }
+            input {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+                font-weight: 700;
+            }
+            .chart-container {
+                max-height: 260px !important;
+            }
+        }
+
+        /* Smooth transitions and clean number inputs */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* iOS & iPadOS Touch-First & High-Contrast Optimizations */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            /* Respect iPhone notches, Dynamic Island, and Home Indicator */
+            padding-top: env(safe-area-inset-top);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            overflow-x: hidden;
+        }
+        /* Generous 48px-52px touch targets & prevent iOS Safari auto-zoom */
+        input, button, select, textarea {
+            font-size: 1rem;
+            min-height: 48px;
+            touch-action: manipulation;
+        }
+        .ios-safe-bottom {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        @media print {
+            body {
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased min-h-screen">
+    <!-- Toast Notification -->
+    <div id="toast" role="status" aria-live="polite" class="no-print hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3 text-base font-semibold max-w-[92vw]">
+        <span id="toast-icon" aria-hidden="true">✓</span>
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl border-2 border-slate-300 shadow-2xl max-w-md w-full p-6 sm:p-8">
+            <h3 id="confirm-title" class="text-xl font-extrabold text-slate-900 mb-2">Are you sure?</h3>
+            <p id="confirm-text" class="text-base text-slate-700 leading-relaxed mb-6">This action will update your current numbers.</p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-end">
+                <button id="confirm-cancel-btn" class="px-5 py-3 min-h-[52px] rounded-xl font-bold bg-slate-100 text-slate-800 border-2 border-slate-300 hover:bg-slate-200 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition">
+                    Cancel
+                </button>
+                <button id="confirm-ok-btn" class="px-5 py-3 min-h-[52px] rounded-xl font-bold bg-slateBlue-600 text-white hover:bg-slateBlue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition">
+                    Yes, Continue
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <!-- Main Header -->
+        <header class="mb-8 space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="flex items-start sm:items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl bg-slateBlue-600 text-white flex items-center justify-center shadow-sm flex-shrink-0" aria-hidden="true">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">Simple Monthly Budget</h1>
+                        <p class="text-base text-slate-700 flex flex-wrap items-center gap-2 mt-1">
+                            <span>Your easy, stress-free money tracker</span>
+                            <span class="no-print inline-flex items-center gap-1.5 text-sm font-bold text-sage-700 bg-sage-100 px-3 py-1 rounded-full border border-sage-500/40">
+                                <span class="w-2 h-2 rounded-full bg-sage-600" aria-hidden="true"></span> Auto-saved
+                            </span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Interactive Text Size Toggle (Farsightedness Accessibility) -->
+                <div class="no-print flex items-center gap-2 bg-white p-2 rounded-2xl border-2 border-slate-300 shadow-sm self-start lg:self-auto" role="group" aria-label="Text size selector">
+                    <span class="text-sm font-bold text-slate-700 px-2 whitespace-nowrap">Text Size:</span>
+                    <button type="button" id="font-btn-md" onclick="setFontSize('md')" aria-pressed="true" title="Standard text size (18px)"
+                        class="px-4 py-2 min-h-[48px] min-w-[52px] rounded-xl font-extrabold text-base transition focus:outline-none focus:ring-4 focus:ring-blue-500/30 bg-slateBlue-600 text-white">
+                        A
+                    </button>
+                    <button type="button" id="font-btn-lg" onclick="setFontSize('lg')" aria-pressed="false" title="Large text size (20px)"
+                        class="px-4 py-2 min-h-[48px] min-w-[52px] rounded-xl font-extrabold text-lg transition focus:outline-none focus:ring-4 focus:ring-blue-500/30 bg-slate-100 text-slate-800 hover:bg-slate-200">
+                        A+
+                    </button>
+                    <button type="button" id="font-btn-xl" onclick="setFontSize('xl')" aria-pressed="false" title="Extra large text size (22px)"
+                        class="px-4 py-2 min-h-[48px] min-w-[52px] rounded-xl font-extrabold text-xl transition focus:outline-none focus:ring-4 focus:ring-blue-500/30 bg-slate-100 text-slate-800 hover:bg-slate-200">
+                        A++
+                    </button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="no-print flex flex-wrap items-center gap-3">
+                <button onclick="exportBackup()" class="px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-white text-sage-700 border-2 border-sage-500/50 hover:bg-sage-50 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Save Backup
+                </button>
+                <button onclick="triggerImportBackup()" class="px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-white text-sage-700 border-2 border-sage-500/50 hover:bg-sage-50 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    Load Backup
+                </button>
+                <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="handleImportBackup(event)">
+                <button onclick="loadSampleData()" class="px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-white text-slateBlue-700 border-2 border-slateBlue-500/50 hover:bg-slateBlue-50 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    Load Sample Numbers
+                </button>
+                <button onclick="confirmReset()" class="px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-white text-slate-800 border-2 border-slate-300 hover:bg-slate-100 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Reset to Blank
+                </button>
+                <button onclick="window.print()" class="px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-slateBlue-600 text-white hover:bg-slateBlue-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    Print / Save PDF Report
+                </button>
+            </div>
+        </header>
+
+        <!-- Month Label Selector -->
+        <div class="mb-8 flex flex-wrap items-center gap-3">
+            <label for="budget-month" class="text-base font-bold text-slate-800 uppercase tracking-wide">Report Month:</label>
+            <input type="text" id="budget-month" value="December 2026" oninput="saveMonthLabel(this.value)"
+                class="bg-white border-2 border-slate-300 rounded-xl px-4 py-3.5 min-h-[52px] text-base font-bold text-slate-900 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600 w-full sm:w-64"
+                placeholder="e.g., January 2027">
+        </div>
+
+        <!-- Collapsible "How to Use" Mini-Guide Banner -->
+        <section class="no-print mb-8 bg-slateBlue-50 border-2 border-slateBlue-500/30 rounded-3xl overflow-hidden shadow-sm">
+            <button onclick="toggleGuide()" aria-expanded="true" aria-controls="guide-content" id="guide-toggle-btn"
+                class="w-full px-6 py-5 min-h-[56px] flex items-center justify-between text-left hover:bg-slateBlue-100/70 focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition">
+                <div class="flex items-center gap-3.5">
+                    <span class="flex items-center justify-center w-9 h-9 rounded-full bg-slateBlue-600 text-white font-extrabold text-base flex-shrink-0" aria-hidden="true">?</span>
+                    <span class="font-extrabold text-slate-900 text-base sm:text-lg">New to budgeting? Tap here for 3 simple steps</span>
+                </div>
+                <svg id="guide-chevron" class="w-6 h-6 text-slateBlue-700 transform transition-transform duration-200 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+            <div id="guide-content" class="px-6 pb-6 pt-2">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-sm">
+                        <div class="text-sage-700 font-extrabold text-sm uppercase tracking-wider mb-1.5">Step 1</div>
+                        <h4 class="font-extrabold text-slate-900 text-lg mb-1.5">Enter Your Income</h4>
+                        <p class="text-slate-700 text-base leading-relaxed">Add all the money you expect to receive this month (paycheck, pension, Social Security, etc.).</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-sm">
+                        <div class="text-slateBlue-700 font-extrabold text-sm uppercase tracking-wider mb-1.5">Step 2</div>
+                        <h4 class="font-extrabold text-slate-900 text-lg mb-1.5">Enter Bills & Spending</h4>
+                        <p class="text-slate-700 text-base leading-relaxed">Fill in what you <strong>plan</strong> to spend, then update the <strong>actual</strong> amount as you pay bills or shop.</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-sm">
+                        <div class="text-amber-700 font-extrabold text-sm uppercase tracking-wider mb-1.5">Step 3</div>
+                        <h4 class="font-extrabold text-slate-900 text-lg mb-1.5">Check What's Left Over</h4>
+                        <p class="text-slate-700 text-base leading-relaxed">Look at the green summary box below. Everything saves automatically right in your browser!</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Summary Dashboard Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 mb-8">
+            <!-- Total Income -->
+            <div class="print-card bg-white rounded-3xl p-6 sm:p-8 border-2 border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3 gap-2">
+                    <span class="text-base font-bold text-slate-700">Total Monthly Income</span>
+                    <span class="w-10 h-10 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-income" class="text-3xl font-extrabold text-sage-700 tracking-tight break-words">$0.00</div>
+                <p class="text-sm font-medium text-slate-600 mt-2">All money coming in</p>
+            </div>
+
+            <!-- Planned Expenses -->
+            <div class="print-card bg-white rounded-3xl p-6 sm:p-8 border-2 border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3 gap-2">
+                    <span class="text-base font-bold text-slate-700">Planned Expenses</span>
+                    <span class="w-10 h-10 rounded-xl bg-slateBlue-100 text-slateBlue-700 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-planned" class="text-3xl font-extrabold text-slate-900 tracking-tight break-words">$0.00</div>
+                <p class="text-sm font-medium text-slate-600 mt-2">What you expect to spend</p>
+            </div>
+
+            <!-- Actual Expenses -->
+            <div class="print-card bg-white rounded-3xl p-6 sm:p-8 border-2 border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3 gap-2">
+                    <span class="text-base font-bold text-slate-700">Actual Spent So Far</span>
+                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-actual" class="text-3xl font-extrabold text-slate-900 tracking-tight break-words">$0.00</div>
+                <p id="summary-actual-diff" class="text-sm font-medium text-slate-600 mt-2">Enter actual amounts below</p>
+            </div>
+
+            <!-- Remaining Money (Surplus / Deficit) -->
+            <div id="remaining-card" role="region" aria-live="polite" aria-label="Remaining money summary"
+                class="print-card bg-sage-50 rounded-3xl p-6 sm:p-8 border-2 border-sage-500/50 shadow-sm flex flex-col justify-between transition-colors">
+                <div class="flex items-center justify-between mb-2 gap-2">
+                    <span id="remaining-label" class="text-base font-extrabold text-sage-700">Remaining Money</span>
+                    <span id="remaining-icon" class="text-2xl" aria-hidden="true">🎉</span>
+                </div>
+                <div id="summary-remaining" class="text-3xl font-extrabold text-sage-700 tracking-tight break-words">$0.00</div>
+                <p id="remaining-feedback" class="text-base font-semibold text-sage-700 mt-2 leading-snug">
+                    Add your income and bills to see what's left over.
+                </p>
+            </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+            <!-- Left Column: Income & Expenses -->
+            <div class="lg:col-span-8 space-y-8">
+
+                <!-- 1. INCOME SECTION -->
+                <section class="print-card bg-white rounded-3xl border-2 border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 sm:px-8 py-6 border-b-2 border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-sage-50/70">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-sage-600 flex-shrink-0" aria-hidden="true"></span>
+                                Monthly Income
+                            </h2>
+                            <p class="text-base text-slate-700 mt-0.5">Money coming in each month</p>
+                        </div>
+                        <button onclick="addIncomeRow()" class="no-print px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-sage-600 text-white hover:bg-sage-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex items-center justify-center gap-2 self-start sm:self-auto">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                            Add Income
+                        </button>
+                    </div>
+
+                    <div class="p-5 sm:p-8">
+                        <div id="income-list" class="space-y-4">
+                            <!-- Income rows injected via JavaScript -->
+                        </div>
+                        <div id="income-empty" class="hidden text-center py-8 text-slate-600">
+                            <p class="text-lg font-bold">No income sources added yet.</p>
+                            <p class="text-base mt-1">Tap "+ Add Income" above to get started.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. EXPENSES SECTION -->
+                <section class="print-card bg-white rounded-3xl border-2 border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 sm:px-8 py-6 border-b-2 border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slateBlue-50/70">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
+                                <span class="w-3.5 h-3.5 rounded-full bg-slateBlue-600 flex-shrink-0" aria-hidden="true"></span>
+                                Monthly Bills & Expenses
+                            </h2>
+                            <p class="text-base text-slate-700 mt-0.5">Track what you planned vs. what you actually spent</p>
+                        </div>
+                        <button onclick="addExpenseRow()" class="no-print px-5 py-3 min-h-[52px] rounded-xl text-base font-bold bg-slateBlue-600 text-white hover:bg-slateBlue-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex items-center justify-center gap-2 self-start sm:self-auto">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                            Add Category
+                        </button>
+                    </div>
+
+                    <!-- Column Headers (Desktop / Large Tablet) -->
+                    <div class="hidden md:grid grid-cols-12 gap-4 px-8 py-4 bg-slate-100 border-b-2 border-slate-200 text-sm font-extrabold text-slate-700 uppercase tracking-wider">
+                        <div class="col-span-4">Category / Bill Name</div>
+                        <div class="col-span-3 text-right">Budgeted (Plan)</div>
+                        <div class="col-span-3 text-right">Actual Spent</div>
+                        <div class="col-span-2 text-center">Status</div>
+                    </div>
+
+                    <div class="p-5 sm:p-8">
+                        <div id="expense-list" class="space-y-5">
+                            <!-- Expense rows injected via JavaScript -->
+                        </div>
+                        <div id="expense-empty" class="hidden text-center py-8 text-slate-600">
+                            <p class="text-lg font-bold">No expense categories yet.</p>
+                            <p class="text-base mt-1">Tap "+ Add Category" above to add a bill.</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Right Column: Visual Chart & Quick Breakdown -->
+            <div class="lg:col-span-4 space-y-6">
+                <section class="print-card bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-6 sm:p-8 lg:sticky lg:top-6">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-1">Where Money Goes</h2>
+                    <p class="text-base text-slate-700 mb-6">Based on your <span id="chart-mode-label" class="font-bold text-slateBlue-700">actual spending</span> (or planned if blank)</p>
+
+                    <div class="chart-container relative w-full h-64 sm:h-72 flex items-center justify-center">
+                        <canvas id="spending-chart" aria-label="Spending breakdown donut chart" role="img"></canvas>
+                        <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+                            <div class="w-16 h-16 rounded-full bg-slate-100 border-2 border-slate-200 flex items-center justify-center mb-3 text-slate-600" aria-hidden="true">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
+                            </div>
+                            <p class="text-base font-bold text-slate-700">Enter your expenses to see your visual spending chart!</p>
+                        </div>
+                    </div>
+
+                    <!-- Category Percentage Breakdown List -->
+                    <div id="chart-legend" class="mt-6 space-y-3 border-t-2 border-slate-200 pt-5">
+                        <!-- Dynamically generated legend -->
+                    </div>
+                </section>
+            </div>
+
+        </div>
+
+        <!-- Footer Note -->
+        <footer class="mt-12 text-center text-base text-slate-700 space-y-1">
+            <p>All numbers stay private on your device and save automatically in your browser.</p>
+            <p>Tip: Use <strong>Save Backup</strong> to move your budget between iPhone and iPad.</p>
+        </footer>
+
+    </div>
+
+    <!-- Mobile Sticky Summary Bar (Easy glance at Remaining Money on iPhone) -->
+    <div id="mobile-sticky-bar" aria-live="polite" class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t-2 border-slate-300 shadow-2xl px-5 pt-4 ios-safe-bottom flex items-center justify-between gap-4">
+        <div class="min-w-0">
+            <div id="mobile-sticky-label" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Remaining Money</div>
+            <div id="mobile-sticky-amount" class="text-2xl font-extrabold text-slate-900 leading-tight">$0.00</div>
+        </div>
+        <button onclick="document.getElementById('remaining-card').scrollIntoView({ behavior: 'smooth', block: 'center' })"
+            class="px-5 py-3 min-h-[50px] rounded-xl text-base font-bold bg-slateBlue-600 text-white hover:bg-slateBlue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex-shrink-0">
+            Summary
+        </button>
+    </div>
+
+    <script>
+        // Storage Key for localStorage
+        const STORAGE_KEY = 'simple_monthly_budget_v1';
+        const FONT_SIZE_KEY = 'simple_monthly_budget_font_size';
+
+        // Default color palette for chart categories (calming, distinct tones)
+        const CHART_COLORS = [
+            '#3f6c96', // Slate Blue
+            '#4a8561', // Sage Green
+            '#d98a43', // Warm Amber
+            '#7b6896', // Soft Plum
+            '#4b9b9b', // Muted Teal
+            '#c96b6b', // Soft Coral
+            '#708090', // Cool Slate
+            '#92a85d', // Olive Sage
+            '#5c7fa3', // Dusk Blue
+            '#b8846a'  // Terracotta
+        ];
+
+        // --- TEXT SIZE ACCESSIBILITY TOGGLE (A / A+ / A++) ---
+        function setFontSize(size) {
+            const root = document.documentElement;
+            root.classList.remove('font-size-lg', 'font-size-xl');
+
+            if (size === 'lg') {
+                root.classList.add('font-size-lg');
+            } else if (size === 'xl') {
+                root.classList.add('font-size-xl');
+            } else {
+                size = 'md';
+            }
+
+            // Update pill button active states
+            const buttons = {
+                md: document.getElementById('font-btn-md'),
+                lg: document.getElementById('font-btn-lg'),
+                xl: document.getElementById('font-btn-xl')
+            };
+
+            Object.keys(buttons).forEach(key => {
+                const btn = buttons[key];
+                if (!btn) return;
+                const isActive = key === size;
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                if (isActive) {
+                    btn.classList.add('bg-slateBlue-600', 'text-white');
+                    btn.classList.remove('bg-slate-100', 'text-slate-800', 'hover:bg-slate-200');
+                } else {
+                    btn.classList.remove('bg-slateBlue-600', 'text-white');
+                    btn.classList.add('bg-slate-100', 'text-slate-800', 'hover:bg-slate-200');
+                }
+            });
+
+            try {
+                localStorage.setItem(FONT_SIZE_KEY, size);
+            } catch (e) {
+                console.warn('Could not save font size preference:', e);
+            }
+        }
+
+        function loadFontSize() {
+            try {
+                const saved = localStorage.getItem(FONT_SIZE_KEY);
+                setFontSize(saved || 'md');
+            } catch (e) {
+                setFontSize('md');
+            }
+        }
+
+        /* Smooth transitions and clean number inputs */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* iOS & iPadOS Touch-First Optimizations */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            /* Respect iPhone notches, Dynamic Island, and Home Indicator */
+            padding-top: env(safe-area-inset-top);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+        }
+        /* Prevent iOS Safari auto-zoom on focus (requires >= 16px) & ensure 44px touch targets */
+        input, button, select, textarea {
+            font-size: 16px;
+            min-height: 44px;
+            touch-action: manipulation;
+        }
+        .ios-safe-bottom {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        @media print {
+            body {
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+                    <div class="w-11 h-11 rounded-2xl bg-slateBlue-600 text-white flex items-center justify-center shadow-sm">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Simple Monthly Budget</h1>
+                        <p class="text-sm sm:text-base text-slate-500 flex items-center gap-2">
+                            <span>Your easy, stress-free money tracker</span>
+                            <span class="no-print inline-flex items-center gap-1 text-xs font-medium text-sage-600 bg-sage-50 px-2.5 py-0.5 rounded-full border border-sage-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-sage-500"></span> Auto-saved
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="no-print flex flex-wrap items-center gap-2 sm:gap-3">
+                <button onclick="exportBackup()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-700 border border-sage-200 hover:bg-sage-50 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Save Backup
+                </button>
+                <button onclick="triggerImportBackup()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-sage-700 border border-sage-200 hover:bg-sage-50 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    Load Backup
+                </button>
+                <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="handleImportBackup(event)">
+                <button onclick="loadSampleData()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slateBlue-600 border border-slateBlue-100 hover:bg-slateBlue-50 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    Load Sample Numbers
+                </button>
+                <button onclick="confirmReset()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Reset to Blank
+                </button>
+                <button onclick="window.print()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slateBlue-600 text-white hover:bg-slateBlue-700 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    Print / Save PDF Report
+                </button>
+            </div>
+        </header>
+
+        <!-- Month Label Selector -->
+        <div class="mb-6 flex flex-wrap items-center gap-3">
+            <label for="budget-month" class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Report Month:</label>
+            <input type="text" id="budget-month" value="December 2026" oninput="saveMonthLabel(this.value)"
+                class="bg-white border border-slate-200 rounded-xl px-4 py-2 text-base font-bold text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-slateBlue-500 w-48"
+                placeholder="e.g., January 2027">
+        </div>
+
+        <!-- Collapsible "How to Use" Mini-Guide Banner -->
+        <section class="no-print mb-8 bg-slateBlue-50 border border-slateBlue-100 rounded-3xl overflow-hidden shadow-sm">
+            <button onclick="toggleGuide()" class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-slateBlue-100/60 transition">
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-full bg-slateBlue-600 text-white font-bold text-sm">?</span>
+                    <span class="font-bold text-slateBlue-700 text-base sm:text-lg">New to budgeting? Tap here for 3 simple steps</span>
+                </div>
+                <svg id="guide-chevron" class="w-5 h-5 text-slateBlue-600 transform transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+            <div id="guide-content" class="px-6 pb-6 pt-2">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded-2xl border border-slateBlue-100 shadow-sm">
+                        <div class="text-sage-600 font-extrabold text-sm uppercase tracking-wider mb-1">Step 1</div>
+                        <h4 class="font-bold text-slate-800 text-base mb-1">Enter Your Income</h4>
+                        <p class="text-slate-600 text-sm leading-relaxed">Add all the money you expect to receive this month (paycheck, pension, Social Security, etc.).</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slateBlue-100 shadow-sm">
+                        <div class="text-slateBlue-600 font-extrabold text-sm uppercase tracking-wider mb-1">Step 2</div>
+                        <h4 class="font-bold text-slate-800 text-base mb-1">Enter Bills & Spending</h4>
+                        <p class="text-slate-600 text-sm leading-relaxed">Fill in what you <strong>plan</strong> to spend, then update the <strong>actual</strong> amount as you pay bills or shop.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slateBlue-100 shadow-sm">
+                        <div class="text-amber-600 font-extrabold text-sm uppercase tracking-wider mb-1">Step 3</div>
+                        <h4 class="font-bold text-slate-800 text-base mb-1">Check What's Left Over</h4>
+                        <p class="text-slate-600 text-sm leading-relaxed">Look at the green summary box below. Everything saves automatically right in your browser!</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Summary Dashboard Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-8">
+            <!-- Total Income -->
+            <div class="print-card bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-semibold text-slate-500">Total Monthly Income</span>
+                    <span class="w-9 h-9 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-income" class="text-3xl font-extrabold text-sage-600 tracking-tight">$0.00</div>
+                <p class="text-xs text-slate-400 mt-2">All money coming in</p>
+            </div>
+
+            <!-- Planned Expenses -->
+            <div class="print-card bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-semibold text-slate-500">Planned Expenses</span>
+                    <span class="w-9 h-9 rounded-xl bg-slateBlue-50 text-slateBlue-600 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-planned" class="text-3xl font-extrabold text-slate-800 tracking-tight">$0.00</div>
+                <p class="text-xs text-slate-400 mt-2">What you expect to spend</p>
+            </div>
+
+            <!-- Actual Expenses -->
+            <div class="print-card bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-semibold text-slate-500">Actual Spent So Far</span>
+                    <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    </span>
+                </div>
+                <div id="summary-actual" class="text-3xl font-extrabold text-slate-800 tracking-tight">$0.00</div>
+                <p id="summary-actual-diff" class="text-xs text-slate-500 mt-2">Enter actual amounts below</p>
+            </div>
+
+            <!-- Remaining Money (Surplus / Deficit) -->
+            <div id="remaining-card" class="print-card bg-sage-50 rounded-3xl p-6 border-2 border-sage-200 shadow-sm flex flex-col justify-between transition-colors">
+                <div class="flex items-center justify-between mb-2">
+                    <span id="remaining-label" class="text-sm font-bold text-sage-700">Remaining Money</span>
+                    <span id="remaining-icon" class="text-xl">🎉</span>
+                </div>
+                <div id="summary-remaining" class="text-3xl font-extrabold text-sage-700 tracking-tight">$0.00</div>
+                <p id="remaining-feedback" class="text-sm font-medium text-sage-700 mt-2 leading-snug">
+                    Add your income and bills to see what's left over.
+                </p>
+            </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8">
+
+            <!-- Left Column: Income & Expenses -->
+            <div class="md:col-span-7 lg:col-span-8 space-y-8">
+
+                <!-- 1. INCOME SECTION -->
+                <section class="print-card bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-sage-50/50">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-sage-500"></span>
+                                Monthly Income
+                            </h2>
+                            <p class="text-sm text-slate-500">Money coming in each month</p>
+                        </div>
+                        <button onclick="addIncomeRow()" class="no-print px-4 py-2 rounded-xl text-sm font-semibold bg-sage-600 text-white hover:bg-sage-700 shadow-sm transition flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                            Add Income
+                        </button>
+                    </div>
+
+                    <div class="p-4 sm:p-6">
+                        <div id="income-list" class="space-y-3">
+                            <!-- Income rows injected via JavaScript -->
+                        </div>
+                        <div id="income-empty" class="hidden text-center py-8 text-slate-400">
+                            <p class="text-base font-medium">No income sources added yet.</p>
+                            <p class="text-sm mt-1">Click "+ Add Income" above to get started.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. EXPENSES SECTION -->
+                <section class="print-card bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slateBlue-50/50">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-slateBlue-500"></span>
+                                Monthly Bills & Expenses
+                            </h2>
+                            <p class="text-sm text-slate-500">Track what you planned vs. what you actually spent</p>
+                        </div>
+                        <button onclick="addExpenseRow()" class="no-print px-4 py-2 rounded-xl text-sm font-semibold bg-slateBlue-600 text-white hover:bg-slateBlue-700 shadow-sm transition flex items-center gap-1.5 self-start sm:self-auto">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                            Add Category
+                        </button>
+                    </div>
+
+                    <!-- Column Headers (Desktop) -->
+                    <div class="hidden md:grid grid-cols-12 gap-3 px-6 py-3 bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <div class="col-span-4">Category / Bill Name</div>
+                        <div class="col-span-3 text-right">Budgeted (Plan)</div>
+                        <div class="col-span-3 text-right">Actual Spent</div>
+                        <div class="col-span-2 text-center">Status</div>
+                    </div>
+
+                    <div class="p-4 sm:p-6">
+                        <div id="expense-list" class="space-y-4">
+                            <!-- Expense rows injected via JavaScript -->
+                        </div>
+                        <div id="expense-empty" class="hidden text-center py-8 text-slate-400">
+                            <p class="text-base font-medium">No expense categories yet.</p>
+                            <p class="text-sm mt-1">Click "+ Add Category" above to add a bill.</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Right Column: Visual Chart & Quick Breakdown -->
+            <div class="md:col-span-5 lg:col-span-4 space-y-6">
+                <section class="print-card bg-white rounded-3xl border border-slate-100 shadow-sm p-6 md:sticky md:top-6">
+                    <h2 class="text-xl font-bold text-slate-800 mb-1">Where Money Goes</h2>
+                    <p class="text-sm text-slate-500 mb-5">Based on your <span id="chart-mode-label" class="font-semibold text-slateBlue-600">actual spending</span> (or planned if blank)</p>
+
+                    <div class="chart-container relative w-full h-64 flex items-center justify-center">
+                        <canvas id="spending-chart"></canvas>
+                        <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+                            <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-400">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
+                            </div>
+                            <p class="text-sm font-medium text-slate-500">Enter your expenses to see your visual spending chart!</p>
+                        </div>
+                    </div>
+
+                    <!-- Category Percentage Breakdown List -->
+                    <div id="chart-legend" class="mt-6 space-y-2.5 border-t border-slate-100 pt-5">
+                        <!-- Dynamically generated legend -->
+                    </div>
+                </section>
+            </div>
+
+        </div>
+
+        <!-- Footer Note -->
+        <footer class="mt-12 text-center text-sm text-slate-400">
+            <p>All numbers stay private on your device and save automatically in your browser.</p>
+            <p class="mt-1">Tip: Use <strong>Save Backup</strong> to move your budget between iPhone and iPad.</p>
+        </footer>
+
+    </div>
+
+    <!-- Mobile Sticky Summary Bar (Easy glance at Remaining Money on iPhone) -->
+    <div id="mobile-sticky-bar" class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg px-4 pt-3 ios-safe-bottom flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <div id="mobile-sticky-label" class="text-xs font-bold uppercase tracking-wider text-slate-500">Remaining Money</div>
+            <div id="mobile-sticky-amount" class="text-xl font-extrabold text-slate-800 leading-tight">$0.00</div>
+        </div>
+        <button onclick="document.getElementById('remaining-card').scrollIntoView({ behavior: 'smooth', block: 'center' })"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-slateBlue-600 text-white hover:bg-slateBlue-700 transition flex-shrink-0">
+            View Summary
+        </button>
+    </div>
+
+    <script>
+        // Storage Key for localStorage
+        const STORAGE_KEY = 'simple_monthly_budget_v1';
+
+        // Default color palette for chart categories (calming, distinct tones)
+        const CHART_COLORS = [
+            '#3f6c96', // Slate Blue
+            '#4a8561', // Sage Green
+            '#d98a43', // Warm Amber
+            '#7b6896', // Soft Plum
+            '#4b9b9b', // Muted Teal
+            '#c96b6b', // Soft Coral
+            '#708090', // Cool Slate
+            '#92a85d', // Olive Sage
+            '#5c7fa3', // Dusk Blue
+            '#b8846a'  // Terracotta
+        ];
+
+        // Default blank starter structure tailored to your mom's exact needs
+        function getDefaultState() {
+            return {
+                month: 'December 2026',
+                income: [
+                    { id: generateId(), name: 'Paycheck / Main Income', amount: '' },
+                    { id: generateId(), name: 'Social Security / Pension', amount: '' }
+                ],
+                expenses: [
+                    { id: generateId(), name: 'House Payment (Mortgage / Rent)', planned: '', actual: '' },
+                    { id: generateId(), name: 'Car Payment', planned: '', actual: '' },
+                    { id: generateId(), name: 'Insurance (Auto, Home, Health)', planned: '', actual: '' },
+                    { id: generateId(), name: 'Utilities (Electric, Water, Gas, Internet)', planned: '', actual: '' },
+                    { id: generateId(), name: 'Groceries', planned: '', actual: '' },
+                    { id: generateId(), name: 'Retail & Shopping', planned: '', actual: '' }
+                ]
+            };
+        }
+
+        // Friendly sample numbers so she can see how it works immediately
+        function getSampleState() {
+            return {
+                month: 'December 2026',
+                income: [
+                    { id: generateId(), name: 'Monthly Paycheck', amount: 3200 },
+                    { id: generateId(), name: 'Social Security / Pension', amount: 1100 },
+                    { id: generateId(), name: 'Side Income / Misc', amount: 250 }
+                ],
+                expenses: [
+                    { id: generateId(), name: 'House Payment (Mortgage / Rent)', planned: 1450, actual: 1450 },
+                    { id: generateId(), name: 'Car Payment', planned: 380, actual: 380 },
+                    { id: generateId(), name: 'Insurance (Auto, Home, Health)', planned: 320, actual: 320 },
+                    { id: generateId(), name: 'Utilities (Electric, Water, Gas, Internet)', planned: 290, actual: 315 },
+                    { id: generateId(), name: 'Groceries', planned: 550, actual: 495 },
+                    { id: generateId(), name: 'Retail & Shopping', planned: 250, actual: 290 }
+                ]
+            };
+        }
+
+        // App State
+        let state = getDefaultState();
+        let spendingChart = null;
+        let confirmCallback = null;
+
+        // Utility: Generate simple unique ID
+        function generateId() {
+            return 'id_' + Math.random().toString(36).substring(2, 10);
+        }
+
+        // Utility: Format currency cleanly
+        function formatMoney(num) {
+            const val = parseFloat(num) || 0;
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(val);
+        }
+
+        // Utility: Safe numeric parsing
+        function parseNum(val) {
+            const n = parseFloat(val);
+            return isNaN(n) ? 0 : Math.max(0, n);
+        }
+
+        // Utility: Toast notification
+        function showToast(message, icon = '✓') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Utility: Custom Confirmation Modal
+        function openConfirm(title, text, callback) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-text').textContent = text;
+            confirmCallback = callback;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        });
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            if (typeof confirmCallback === 'function') {
+                confirmCallback();
+            }
+            confirmCallback = null;
+        });
+
+        // Toggle "How to Use" guide
+        function toggleGuide() {
+            const content = document.getElementById('guide-content');
+            const chevron = document.getElementById('guide-chevron');
+            const btn = document.getElementById('guide-toggle-btn');
+            const isHidden = content.classList.toggle('hidden');
+            chevron.classList.toggle('rotate-180');
+            if (btn) btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        }
+
+        // Persistence: Save to localStorage
+        // Helper: Return status badge HTML for an expense item (High-contrast)
+        function getStatusBadgeHtml(plannedVal, actualVal) {
+            const planned = parseNum(plannedVal);
+            const actual = parseNum(actualVal);
+
+            if (actualVal === '' || actualVal === null) {
+                return `<span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-slate-200 text-slate-800 border border-slate-300">Not spent yet</span>`;
+            }
+            if (planned === 0 && actual > 0) {
+                return `<span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300">Unplanned</span>`;
+            }
+            const diff = planned - actual;
+            if (diff > 0) {
+                return `<span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-sage-100 text-sage-700 border border-sage-500/40">${formatMoney(diff)} under</span>`;
+            } else if (diff < 0) {
+                return `<span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-warmCoral-100 text-warmCoral-600 border border-warmCoral-500/40">${formatMoney(Math.abs(diff))} over</span>`;
+            } else {
+                return `<span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-slateBlue-100 text-slateBlue-700 border border-slateBlue-500/40">On budget</span>`;
+            }
+        }
+
+        // Persistence: Load from localStorage
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.income) && Array.isArray(parsed.expenses)) {
+                        state = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not load from localStorage:', e);
+            }
+            state = getDefaultState();
+        }
+
+        // Update Month Label
+        function saveMonthLabel(val) {
+            state.month = val;
+            saveState();
+        }
+
+        // --- BACKUP & RESTORE (JSON Export / Import for iPhone <-> iPad) ---
+        function exportBackup() {
+            try {
+                const dataStr = JSON.stringify(state, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const safeMonth = (state.month || 'budget').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `my_budget_backup_${safeMonth}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Backup file saved!', '💾');
+            } catch (e) {
+                console.warn('Backup export failed:', e);
+                showToast('Could not create backup file.', '⚠️');
+            }
+        }
+
+        function triggerImportBackup() {
+            const input = document.getElementById('backup-file-input');
+            input.value = '';
+            input.click();
+        }
+
+        function handleImportBackup(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.income) || !Array.isArray(parsed.expenses)) {
+                        showToast('That file does not look like a valid budget backup.', '⚠️');
+                        return;
+                    }
+                    openConfirm(
+                        'Load This Backup?',
+                        'This will replace the numbers currently on this device with the data from your backup file.',
+                        () => {
+                            state = parsed;
+                            saveState();
+                            renderAll();
+                            showToast('Backup loaded successfully!', '✅');
+                        }
+                    );
+                } catch (err) {
+                    console.warn('Backup import failed:', err);
+                    showToast('Could not read that backup file.', '⚠️');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Load Sample Numbers
+        function loadSampleData() {
+            openConfirm(
+                'Load Sample Numbers?',
+                'This will replace your current numbers with example figures so you can see how the budget tracker works.',
+                () => {
+                    state = getSampleState();
+                    saveState();
+                    renderAll();
+                    showToast('Sample numbers loaded! Feel free to edit them.', '✨');
+                }
+            );
+        }
+
+        // Reset to Blank
+        function confirmReset() {
+            openConfirm(
+                'Reset to Blank?',
+                'This will clear all your entered numbers and restore the default starter categories.',
+                () => {
+                    state = getDefaultState();
+                    saveState();
+                    renderAll();
+                    showToast('Reset to a fresh blank budget.', '🧹');
+                }
+            );
+        }
+
+        // --- INCOME ACTIONS ---
+        function addIncomeRow() {
+            state.income.push({ id: generateId(), name: '', amount: '' });
+            saveState();
+            renderIncome();
+            updateTotalsAndChart();
+        }
+
+        function updateIncome(id, field, value) {
+            const item = state.income.find(i => i.id === id);
+            if (!item) return;
+            item[field] = value;
+            saveState();
+            updateTotalsAndChart();
+        }
+
+        function deleteIncome(id) {
+            state.income = state.income.filter(i => i.id !== id);
+            saveState();
+            renderIncome();
+            updateTotalsAndChart();
+        }
+
+        // --- EXPENSE ACTIONS ---
+        function addExpenseRow() {
+            state.expenses.push({ id: generateId(), name: '', planned: '', actual: '' });
+            saveState();
+            renderExpenses();
+            updateTotalsAndChart();
+        }
+
+        function updateExpense(id, field, value) {
+            const item = state.expenses.find(e => e.id === id);
+            if (!item) return;
+            item[field] = value;
+            saveState();
+            updateExpenseRowStatus(id);
+            updateTotalsAndChart();
+        }
+
+        function deleteExpense(id) {
+            state.expenses = state.expenses.filter(e => e.id !== id);
+            saveState();
+            renderExpenses();
+            updateTotalsAndChart();
+        }
+
+        // Helper: Return status badge HTML for an expense item
+        function getStatusBadgeHtml(plannedVal, actualVal) {
+            const planned = parseNum(plannedVal);
+            const actual = parseNum(actualVal);
+
+            if (actualVal === '' || actualVal === null) {
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">Not spent yet</span>`;
+            }
+            if (planned === 0 && actual > 0) {
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Unplanned</span>`;
+            }
+            const diff = planned - actual;
+            if (diff > 0) {
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-sage-100 text-sage-700">${formatMoney(diff)} under</span>`;
+            } else if (diff < 0) {
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-warmCoral-100 text-warmCoral-600">${formatMoney(Math.abs(diff))} over</span>`;
+            } else {
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slateBlue-100 text-slateBlue-700">On budget</span>`;
+            }
+        }
+
+        // Update just the status badge + progress bar without re-rendering input focus
+        function updateExpenseRowStatus(id) {
+            const item = state.expenses.find(e => e.id === id);
+            if (!item) return;
+
+            const badgeEl = document.getElementById(`status-${id}`);
+            if (badgeEl) {
+                badgeEl.innerHTML = getStatusBadgeHtml(item.planned, item.actual);
+            }
+
+            const barEl = document.getElementById(`bar-${id}`);
+            if (barEl) {
+                const planned = parseNum(item.planned);
+                const actual = parseNum(item.actual);
+                let pct = 0;
+                if (planned > 0) {
+                    pct = Math.min(100, Math.round((actual / planned) * 100));
+                } else if (actual > 0) {
+                    pct = 100;
+                }
+                barEl.style.width = pct + '%';
+                if (planned > 0 && actual > planned) {
+                    barEl.className = 'h-full rounded-full transition-all duration-300 bg-warmCoral-500';
+                } else if (actual > 0) {
+                    barEl.className = 'h-full rounded-full transition-all duration-300 bg-sage-500';
+                } else {
+                    barEl.className = 'h-full rounded-full transition-all duration-300 bg-slate-200';
+                }
+            }
+        }
+
+        // Render Income List
+        function renderIncome() {
+            const list = document.getElementById('income-list');
+            const empty = document.getElementById('income-empty');
+
+            if (state.income.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            list.innerHTML = state.income.map(item => `
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-slate-50 rounded-2xl border-2 border-slate-200 hover:border-sage-500/60 transition">
+                    <div class="flex-1 min-w-0">
+                        <label class="sr-only">Income Source Name</label>
+                        <input type="text"
+                            value="${escapeHtml(item.name)}"
+                            placeholder="e.g., Paycheck, Pension, Social Security"
+                            oninput="updateIncome('${item.id}', 'name', this.value)"
+                            class="w-full bg-white border-2 border-slate-300 rounded-xl px-4 py-3.5 min-h-[52px] text-base font-semibold text-slate-900 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600">
+                    </div>
+                    <div class="flex items-center gap-2.5 sm:w-52">
+                        <div class="relative flex-1">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-700 font-bold" aria-hidden="true">$</span>
+                            <input type="number" inputmode="decimal" step="0.01" min="0"
+                                value="${item.amount}"
+                                placeholder="0.00"
+                                aria-label="Income amount for ${escapeHtml(item.name || 'income source')}"
+                                oninput="updateIncome('${item.id}', 'amount', this.value)"
+                                class="w-full bg-white border-2 border-slate-300 rounded-xl pl-9 pr-4 py-3.5 min-h-[52px] text-base font-extrabold text-right text-sage-700 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600">
+                        </div>
+                        <button onclick="deleteIncome('${item.id}')" title="Remove income source" aria-label="Remove ${escapeHtml(item.name || 'income source')}"
+                            class="no-print p-3 min-w-[48px] min-h-[48px] flex items-center justify-center text-slate-600 border-2 border-transparent hover:border-warmCoral-500/40 hover:text-warmCoral-600 hover:bg-warmCoral-50 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Render Expense List
+        function renderExpenses() {
+            const list = document.getElementById('expense-list');
+            const empty = document.getElementById('expense-empty');
+
+            if (state.expenses.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            list.innerHTML = state.expenses.map(item => {
+                const planned = parseNum(item.planned);
+                const actual = parseNum(item.actual);
+                let pct = 0;
+                if (planned > 0) pct = Math.min(100, Math.round((actual / planned) * 100));
+                else if (actual > 0) pct = 100;
+                const barColor = (planned > 0 && actual > planned) ? 'bg-warmCoral-500' : (actual > 0 ? 'bg-sage-600' : 'bg-slate-300');
+
+                return `
+                <div class="p-4 sm:p-5 bg-slate-50 rounded-2xl border-2 border-slate-200 hover:border-slateBlue-500/60 transition">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                        <!-- Category Name -->
+                        <div class="md:col-span-4 min-w-0">
+                            <label class="md:hidden block text-sm font-bold text-slate-800 mb-1.5">Category / Bill Name</label>
+                            <input type="text"
+                                value="${escapeHtml(item.name)}"
+                                placeholder="Category Name"
+                                aria-label="Expense category name"
+                                oninput="updateExpense('${item.id}', 'name', this.value)"
+                                class="w-full bg-white border-2 border-slate-300 rounded-xl px-4 py-3.5 min-h-[52px] text-base font-semibold text-slate-900 placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600">
+                        </div>
+
+                        <!-- Planned Amount -->
+                        <div class="md:col-span-3">
+                            <label class="md:hidden block text-sm font-bold text-slate-800 mb-1.5">Budgeted (Plan)</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-700 font-bold" aria-hidden="true">$</span>
+                                <input type="number" inputmode="decimal" step="0.01" min="0"
+                                    value="${item.planned}"
+                                    placeholder="0.00"
+                                    aria-label="Planned amount for ${escapeHtml(item.name || 'category')}"
+                                    oninput="updateExpense('${item.id}', 'planned', this.value)"
+                                    class="w-full bg-white border-2 border-slate-300 rounded-xl pl-8 pr-4 py-3.5 min-h-[52px] text-base font-bold text-right text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600">
+                            </div>
+                        </div>
+
+                        <!-- Actual Spent -->
+                        <div class="md:col-span-3">
+                            <label class="md:hidden block text-sm font-bold text-slate-800 mb-1.5">Actual Spent</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-700 font-bold" aria-hidden="true">$</span>
+                                <input type="number" inputmode="decimal" step="0.01" min="0"
+                                    value="${item.actual}"
+                                    placeholder="0.00"
+                                    aria-label="Actual spent for ${escapeHtml(item.name || 'category')}"
+                                    oninput="updateExpense('${item.id}', 'actual', this.value)"
+                                    class="w-full bg-white border-2 border-slate-300 rounded-xl pl-8 pr-4 py-3.5 min-h-[52px] text-base font-extrabold text-right text-slateBlue-700 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-500/30 focus:border-blue-600">
+                            </div>
+                        </div>
+
+                        <!-- Status Badge & Delete Button -->
+                        <div class="md:col-span-2 flex items-center justify-between md:justify-end gap-2">
+                            <div id="status-${item.id}">
+                                ${getStatusBadgeHtml(item.planned, item.actual)}
+                            </div>
+                            <button onclick="deleteExpense('${item.id}')" title="Remove category" aria-label="Remove ${escapeHtml(item.name || 'category')}"
+                                class="no-print p-3 min-w-[48px] min-h-[48px] flex items-center justify-center text-slate-600 border-2 border-transparent hover:border-warmCoral-500/40 hover:text-warmCoral-600 hover:bg-warmCoral-50 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-500/30 transition flex-shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- High-Visibility Progress Bar -->
+                    <div class="mt-4 w-full h-2 bg-slate-200 rounded-full overflow-hidden" aria-hidden="true">
+                        <div id="bar-${item.id}" class="h-full rounded-full transition-all duration-300 ${barColor}" style="width: ${pct}%"></div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // Update Summary Dashboard & Interactive Chart
+            // Build friendly, high-contrast breakdown legend
+            legendEl.innerHTML = chartItems.map((item, idx) => {
+                const pct = ((item.value / grandTotal) * 100).toFixed(0);
+                const color = colors[idx];
+                return `
+                    <div class="flex items-center justify-between text-base gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-full flex-shrink-0" style="background-color: ${color}" aria-hidden="true"></span>
+                            <span class="text-slate-900 font-semibold truncate">${escapeHtml(item.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-2.5 flex-shrink-0">
+                            <span class="font-extrabold text-slate-900">${formatMoney(item.value)}</span>
+                            <span class="text-sm font-bold text-slate-700 w-10 text-right">${pct}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Prevent XSS in input value attributes
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Full Render
+        function renderAll() {
+            document.getElementById('budget-month').value = state.month || 'December 2026';
+            renderIncome();
+            renderExpenses();
+            updateTotalsAndChart();
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFontSize();
+            loadState();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
