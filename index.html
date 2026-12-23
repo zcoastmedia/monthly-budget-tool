@@ -89,7 +89,7 @@
             </select>
           </div>
           <button id="copy-prev-btn" type="button" class="touch-target px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-400 font-bold focus:outline-none focus:ring-4 focus:ring-amber-400/40">
-            Copy Bills from Previous Month
+            Copy Recurring from Previous Month
           </button>
         </div>
 
@@ -106,7 +106,7 @@
         <div id="guide-panel" class="hidden mt-3 p-5 rounded-xl bg-blue-50 border-2 border-blue-200 text-slate-900">
           <ol class="list-decimal list-inside space-y-2">
             <li><strong>Check "Coming Up":</strong> Each morning, look at the yellow/red reminder box to see what bills are due soon.</li>
-            <li><strong>Check off Paid items:</strong> Tap the large <strong>Paid?</strong> box as soon as you pay a bill so you know it's done.</li>
+            <li><strong>Mark Recurring &amp; Paid:</strong> Check <strong>Recurring Monthly</strong> on bills/income that repeat every month so you can copy them with one tap. Tap <strong>Paid?</strong> when done.</li>
             <li><strong>Track all year &amp; back up:</strong> Use the month buttons above to plan ahead. Download a <strong>CSV Backup</strong> anytime to open in Excel/Numbers.</li>
           </ol>
         </div>
@@ -188,7 +188,7 @@
               <h2 id="expense-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
                 Monthly Bills &amp; Expenses (<span id="active-month-label-exp"></span>)
               </h2>
-              <p class="text-sm text-slate-600 mt-0.5">Tap <strong>Paid?</strong> when completed. Set a due date for daily reminders.</p>
+              <p class="text-sm text-slate-600 mt-0.5">Tap <strong>Paid?</strong> when completed and <strong>Recurring Monthly</strong> for repeating bills.</p>
             </div>
             <button id="add-expense-btn" type="button" class="no-print touch-target px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/40">
               + Add Bill / Expense
@@ -200,9 +200,12 @@
         <!-- Income Section -->
         <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card" aria-labelledby="income-heading">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-            <h2 id="income-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Money Coming In (<span id="active-month-label-inc"></span>)
-            </h2>
+            <div>
+              <h2 id="income-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+                Money Coming In (<span id="active-month-label-inc"></span>)
+              </h2>
+              <p class="text-sm text-slate-600 mt-0.5">Check <strong>Recurring Monthly</strong> for regular income like paychecks or retirement.</p>
+            </div>
             <button id="add-income-btn" type="button" class="no-print touch-target px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/40">
               + Add Income
             </button>
@@ -277,7 +280,7 @@
 
       const now = new Date();
       let activeYear = String(now.getFullYear());
-      let activeMonth = now.getMonth(); // 0..11
+      let activeMonth = now.getMonth();
       if (!['2025','2026','2027','2028','2029','2030'].includes(activeYear)) {
         activeYear = '2026';
       }
@@ -285,16 +288,16 @@
       function createDefaultMonth() {
         return {
           income: [
-            { id: uid('inc'), name: 'Primary Income', amount: '' },
-            { id: uid('inc'), name: 'Other Income', amount: '' }
+            { id: uid('inc'), name: 'Primary Income', amount: '', recurring: true },
+            { id: uid('inc'), name: 'Other Income', amount: '', recurring: false }
           ],
           expenses: [
-            { id: uid('exp'), name: 'House Payment', planned: '', actual: '', dueDate: '', paid: false },
-            { id: uid('exp'), name: 'Car Payment', planned: '', actual: '', dueDate: '', paid: false },
-            { id: uid('exp'), name: 'Insurance', planned: '', actual: '', dueDate: '', paid: false },
-            { id: uid('exp'), name: 'Utilities', planned: '', actual: '', dueDate: '', paid: false },
-            { id: uid('exp'), name: 'Groceries', planned: '', actual: '', dueDate: '', paid: false },
-            { id: uid('exp'), name: 'Retail & Shopping', planned: '', actual: '', dueDate: '', paid: false }
+            { id: uid('exp'), name: 'House Payment', planned: '', actual: '', dueDate: '', paid: false, recurring: true },
+            { id: uid('exp'), name: 'Car Payment', planned: '', actual: '', dueDate: '', paid: false, recurring: true },
+            { id: uid('exp'), name: 'Insurance', planned: '', actual: '', dueDate: '', paid: false, recurring: true },
+            { id: uid('exp'), name: 'Utilities', planned: '', actual: '', dueDate: '', paid: false, recurring: true },
+            { id: uid('exp'), name: 'Groceries', planned: '', actual: '', dueDate: '', paid: false, recurring: false },
+            { id: uid('exp'), name: 'Retail & Shopping', planned: '', actual: '', dueDate: '', paid: false, recurring: false }
           ]
         };
       }
@@ -361,6 +364,14 @@
           .replace(/>/g, '&gt;');
       }
 
+      function shiftDueDateToMonth(oldDateStr, targetYear, targetMonthIndex) {
+        if (!oldDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(oldDateStr)) return '';
+        const day = Math.min(Number(oldDateStr.split('-')[2]), new Date(Number(targetYear), targetMonthIndex + 1, 0).getDate());
+        const mm = String(targetMonthIndex + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return `${targetYear}-${mm}-${dd}`;
+      }
+
       function renderMonthTabs() {
         const tabs = document.getElementById('month-tabs');
         tabs.innerHTML = MONTHS.map((m, idx) => {
@@ -384,24 +395,36 @@
         const data = getMonthData(activeYear, activeMonth);
         const container = document.getElementById('income-list');
         container.innerHTML = data.income.map(item => `
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-4 rounded-xl bg-slate-50 border-2 border-slate-200" data-id="${escapeAttr(item.id)}">
-            <div class="sm:col-span-6">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Income Source</label>
-              <input type="text" data-field="name" value="${escapeAttr(item.name)}"
-                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="e.g. Paycheck, Social Security"
-                class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+          <div class="p-4 rounded-xl bg-slate-50 border-2 border-slate-200" data-id="${escapeAttr(item.id)}">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-7">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Income Source</label>
+                <input type="text" data-field="name" value="${escapeAttr(item.name)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                  placeholder="e.g. Paycheck, Social Security"
+                  class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Amount ($)</label>
+                <input type="text" inputmode="decimal" data-field="amount" value="${escapeAttr(item.amount)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                  placeholder="0.00"
+                  class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
             </div>
-            <div class="sm:col-span-4">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Amount ($)</label>
-              <input type="text" inputmode="decimal" data-field="amount" value="${escapeAttr(item.amount)}"
-                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="0.00"
-                class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
-            </div>
-            <div class="sm:col-span-2 flex justify-end no-print">
+
+            <div class="mt-3 pt-3 border-t border-slate-300/70 flex flex-wrap items-center justify-between gap-3 no-print">
+              <label class="touch-target inline-flex items-center gap-3 cursor-pointer px-4 py-2 rounded-xl border-2 font-bold ${
+                item.recurring
+                  ? 'bg-blue-50 text-blue-900 border-blue-500'
+                  : 'bg-white text-slate-900 border-slate-400 hover:bg-slate-100'
+              }">
+                <input type="checkbox" data-field="recurring" ${item.recurring ? 'checked' : ''} class="w-6 h-6 accent-blue-700 cursor-pointer" />
+                <span>Recurring Monthly</span>
+              </label>
+
               <button type="button" data-action="delete-income" aria-label="Delete ${escapeAttr(item.name)}"
-                class="touch-target w-full sm:w-auto px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
+                class="touch-target px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
                 Delete
               </button>
             </div>
@@ -445,14 +468,25 @@
             </div>
 
             <div class="mt-3 pt-3 border-t border-slate-300/70 flex flex-wrap items-center justify-between gap-3 no-print">
-              <label class="touch-target inline-flex items-center gap-3 cursor-pointer px-4 py-2 rounded-xl border-2 font-bold ${
-                item.paid
-                  ? 'bg-emerald-700 text-white border-emerald-800'
-                  : 'bg-white text-slate-900 border-slate-400 hover:bg-slate-100'
-              }">
-                <input type="checkbox" data-field="paid" ${item.paid ? 'checked' : ''} class="w-6 h-6 accent-emerald-600 cursor-pointer" />
-                <span>${item.paid ? 'Paid ✓' : 'Mark as Paid'}</span>
-              </label>
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="touch-target inline-flex items-center gap-3 cursor-pointer px-4 py-2 rounded-xl border-2 font-bold ${
+                  item.paid
+                    ? 'bg-emerald-700 text-white border-emerald-800'
+                    : 'bg-white text-slate-900 border-slate-400 hover:bg-slate-100'
+                }">
+                  <input type="checkbox" data-field="paid" ${item.paid ? 'checked' : ''} class="w-6 h-6 accent-emerald-600 cursor-pointer" />
+                  <span>${item.paid ? 'Paid ✓' : 'Mark as Paid'}</span>
+                </label>
+
+                <label class="touch-target inline-flex items-center gap-3 cursor-pointer px-4 py-2 rounded-xl border-2 font-bold ${
+                  item.recurring
+                    ? 'bg-blue-50 text-blue-900 border-blue-500'
+                    : 'bg-white text-slate-900 border-slate-400 hover:bg-slate-100'
+                }">
+                  <input type="checkbox" data-field="recurring" ${item.recurring ? 'checked' : ''} class="w-6 h-6 accent-blue-700 cursor-pointer" />
+                  <span>Recurring Monthly</span>
+                </label>
+              </div>
 
               <button type="button" data-action="delete-expense" aria-label="Delete ${escapeAttr(item.name)}"
                 class="touch-target px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
@@ -496,7 +530,6 @@
         const remaining = totalIncome - totalActual;
         const totalSavings = store.savings.reduce((s, x) => s + parseMoney(x.balance), 0);
 
-        // Year-to-date totals
         let ytdIncome = 0;
         let ytdExpense = 0;
         const yearObj = store.years[activeYear] || {};
@@ -557,7 +590,7 @@
         if (totalBills === 0) {
           alertBox.innerHTML = '<p class="text-slate-600">No bills added for this month yet.</p>';
         } else if (paidCount === totalBills) {
-          alertBox.innerHTML = '<p class="text-emerald-800 font-bold">All bills for this month are checked off as Paid! 🎉</p>';
+          alertBox.innerHTML = '<p class="text-emerald-800 font-bold">All bills for this month are checked off as Paid!</p>';
         } else {
           const itemsHtml = unpaidWithDates.map(e => {
             const isOverdue = e.dueDate < todayStr;
@@ -567,9 +600,10 @@
               : isDueToday
               ? '<span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">DUE TODAY</span>'
               : '<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-xs font-bold">UPCOMING</span>';
+            const recTag = e.recurring ? ' <span class="text-xs font-bold text-blue-800">(Recurring)</span>' : '';
             const amt = parseMoney(e.actual) || parseMoney(e.planned);
             return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-              <span>${badge} <strong>${escapeAttr(e.name || 'Unnamed Bill')}</strong> — Due ${e.dueDate}</span>
+              <span>${badge} <strong>${escapeAttr(e.name || 'Unnamed Bill')}</strong>${recTag} — Due ${e.dueDate}</span>
               <span class="font-bold">${amt > 0 ? formatCurrency(amt) : ''}</span>
             </div>`;
           }).join('');
@@ -651,24 +685,24 @@
       }
 
       function exportFullYearCSV() {
-        const rows = [['Year', 'Month', 'Type', 'Name', 'Planned', 'Actual/Balance', 'Due Date', 'Paid']];
+        const rows = [['Year', 'Month', 'Type', 'Name', 'Planned', 'Actual/Balance', 'Due Date', 'Paid', 'Recurring Monthly']];
         const yObj = store.years[activeYear] || {};
         MONTHS.forEach((mName, idx) => {
           const m = yObj[idx];
           if (!m) return;
           (m.income || []).forEach(i => {
             if (i.name || i.amount) {
-              rows.push([activeYear, MONTH_FULL[idx], 'Income', i.name, '', i.amount, '', '']);
+              rows.push([activeYear, MONTH_FULL[idx], 'Income', i.name, '', i.amount, '', '', i.recurring ? 'Yes' : 'No']);
             }
           });
           (m.expenses || []).forEach(e => {
             if (e.name || e.planned || e.actual || e.dueDate) {
-              rows.push([activeYear, MONTH_FULL[idx], 'Expense', e.name, e.planned, e.actual, e.dueDate, e.paid ? 'Paid' : 'Unpaid']);
+              rows.push([activeYear, MONTH_FULL[idx], 'Expense', e.name, e.planned, e.actual, e.dueDate, e.paid ? 'Paid' : 'Unpaid', e.recurring ? 'Yes' : 'No']);
             }
           });
         });
         store.savings.forEach(s => {
-          rows.push([activeYear, 'Snapshot', 'Savings/Retirement', s.label, '', s.balance, '', '']);
+          rows.push([activeYear, 'Snapshot', 'Savings/Retirement', s.label, '', s.balance, '', '', '']);
         });
         const csvContent = rows.map(r => r.map(csvCell).join(',')).join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -719,7 +753,7 @@
           renderAll();
         });
 
-        // Copy bills from previous month
+        // Copy recurring items from previous month
         document.getElementById('copy-prev-btn').addEventListener('click', () => {
           let prevYear = activeYear;
           let prevMonth = activeMonth - 1;
@@ -732,11 +766,23 @@
             alert('No saved data found for the previous month.');
             return;
           }
-          if (!confirm(`Copy bills & income from ${MONTH_FULL[prevMonth]} ${prevYear} into ${MONTH_FULL[activeMonth]} ${activeYear}? (Paid checkmarks will reset to unpaid.)`)) return;
+          const recIncome = (prevData.income || []).filter(i => i.recurring);
+          const recExpenses = (prevData.expenses || []).filter(e => e.recurring);
+          if (recIncome.length === 0 && recExpenses.length === 0) {
+            alert(`No items in ${MONTH_FULL[prevMonth]} ${prevYear} are checked as "Recurring Monthly."`);
+            return;
+          }
+          if (!confirm(`Copy ${recIncome.length} recurring income item(s) and ${recExpenses.length} recurring bill(s) from ${MONTH_FULL[prevMonth]} ${prevYear} into ${MONTH_FULL[activeMonth]} ${activeYear}?`)) return;
           const cur = getMonthData(activeYear, activeMonth);
-          cur.income = (prevData.income || []).map(i => ({ id: uid('inc'), name: i.name, amount: i.amount }));
-          cur.expenses = (prevData.expenses || []).map(e => ({
-            id: uid('exp'), name: e.name, planned: e.planned, actual: '', dueDate: '', paid: false
+          cur.income = recIncome.map(i => ({ id: uid('inc'), name: i.name, amount: i.amount, recurring: true }));
+          cur.expenses = recExpenses.map(e => ({
+            id: uid('exp'),
+            name: e.name,
+            planned: e.planned,
+            actual: '',
+            dueDate: shiftDueDateToMonth(e.dueDate, activeYear, activeMonth),
+            paid: false,
+            recurring: true
           }));
           saveStore();
           renderAll();
@@ -778,16 +824,16 @@
             const m = getMonthData(activeYear, activeMonth);
             const mm = String(activeMonth + 1).padStart(2, '0');
             m.income = [
-              { id: uid('inc'), name: 'Primary Income', amount: '4200' },
-              { id: uid('inc'), name: 'Other Income', amount: '350' }
+              { id: uid('inc'), name: 'Primary Income', amount: '4200', recurring: true },
+              { id: uid('inc'), name: 'Other Income', amount: '350', recurring: false }
             ];
             m.expenses = [
-              { id: uid('exp'), name: 'House Payment', planned: '1650', actual: '1650', dueDate: `${activeYear}-${mm}-01`, paid: true },
-              { id: uid('exp'), name: 'Car Payment', planned: '380', actual: '380', dueDate: `${activeYear}-${mm}-15`, paid: true },
-              { id: uid('exp'), name: 'Insurance', planned: '220', actual: '220', dueDate: `${activeYear}-${mm}-20`, paid: false },
-              { id: uid('exp'), name: 'Utilities', planned: '280', actual: '265', dueDate: `${activeYear}-${mm}-25`, paid: false },
-              { id: uid('exp'), name: 'Groceries', planned: '550', actual: '520', dueDate: '', paid: false },
-              { id: uid('exp'), name: 'Retail & Shopping', planned: '250', actual: '310', dueDate: '', paid: false }
+              { id: uid('exp'), name: 'House Payment', planned: '1650', actual: '1650', dueDate: `${activeYear}-${mm}-01`, paid: true, recurring: true },
+              { id: uid('exp'), name: 'Car Payment', planned: '380', actual: '380', dueDate: `${activeYear}-${mm}-15`, paid: true, recurring: true },
+              { id: uid('exp'), name: 'Insurance', planned: '220', actual: '220', dueDate: `${activeYear}-${mm}-20`, paid: false, recurring: true },
+              { id: uid('exp'), name: 'Utilities', planned: '280', actual: '265', dueDate: `${activeYear}-${mm}-25`, paid: false, recurring: true },
+              { id: uid('exp'), name: 'Groceries', planned: '550', actual: '520', dueDate: '', paid: false, recurring: false },
+              { id: uid('exp'), name: 'Retail & Shopping', planned: '250', actual: '310', dueDate: '', paid: false, recurring: false }
             ];
             if (store.savings.every(s => !s.balance)) {
               store.savings = [
@@ -825,11 +871,11 @@
 
         // Add buttons
         document.getElementById('add-income-btn').addEventListener('click', () => {
-          getMonthData(activeYear, activeMonth).income.push({ id: uid('inc'), name: '', amount: '' });
+          getMonthData(activeYear, activeMonth).income.push({ id: uid('inc'), name: '', amount: '', recurring: false });
           saveStore(); renderIncome(); updateSummariesAndChart();
         });
         document.getElementById('add-expense-btn').addEventListener('click', () => {
-          getMonthData(activeYear, activeMonth).expenses.push({ id: uid('exp'), name: '', planned: '', actual: '', dueDate: '', paid: false });
+          getMonthData(activeYear, activeMonth).expenses.push({ id: uid('exp'), name: '', planned: '', actual: '', dueDate: '', paid: false, recurring: false });
           saveStore(); renderExpenses(); updateSummariesAndChart();
         });
         document.getElementById('add-savings-btn').addEventListener('click', () => {
@@ -842,9 +888,16 @@
         incomeList.addEventListener('input', e => {
           const row = e.target.closest('[data-id]');
           const field = e.target.getAttribute('data-field');
-          if (!row || !field) return;
+          if (!row || !field || field === 'recurring') return;
           const item = getMonthData(activeYear, activeMonth).income.find(i => i.id === row.getAttribute('data-id'));
           if (item) { item[field] = e.target.value; saveStore(); updateSummariesAndChart(); }
+        });
+        incomeList.addEventListener('change', e => {
+          const row = e.target.closest('[data-id]');
+          const field = e.target.getAttribute('data-field');
+          if (!row || field !== 'recurring') return;
+          const item = getMonthData(activeYear, activeMonth).income.find(i => i.id === row.getAttribute('data-id'));
+          if (item) { item.recurring = e.target.checked; saveStore(); renderIncome(); updateSummariesAndChart(); }
         });
         incomeList.addEventListener('click', e => {
           const btn = e.target.closest('[data-action="delete-income"]');
@@ -860,16 +913,16 @@
         expenseList.addEventListener('input', e => {
           const row = e.target.closest('[data-id]');
           const field = e.target.getAttribute('data-field');
-          if (!row || !field || field === 'paid') return;
+          if (!row || !field || field === 'paid' || field === 'recurring') return;
           const item = getMonthData(activeYear, activeMonth).expenses.find(x => x.id === row.getAttribute('data-id'));
           if (item) { item[field] = e.target.value; saveStore(); updateSummariesAndChart(); }
         });
         expenseList.addEventListener('change', e => {
           const row = e.target.closest('[data-id]');
           const field = e.target.getAttribute('data-field');
-          if (!row || field !== 'paid') return;
+          if (!row || (field !== 'paid' && field !== 'recurring')) return;
           const item = getMonthData(activeYear, activeMonth).expenses.find(x => x.id === row.getAttribute('data-id'));
-          if (item) { item.paid = e.target.checked; saveStore(); renderExpenses(); updateSummariesAndChart(); }
+          if (item) { item[field] = e.target.checked; saveStore(); renderExpenses(); updateSummariesAndChart(); }
         });
         expenseList.addEventListener('click', e => {
           const btn = e.target.closest('[data-action="delete-expense"]');
