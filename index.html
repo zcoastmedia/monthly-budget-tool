@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Monthly Budget" />
-  <title>Simple Monthly Budget</title>
+  <meta name="apple-mobile-web-app-title" content="Yearly Budget" />
+  <title>Simple Yearly &amp; Monthly Budget</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -51,20 +51,21 @@
   </style>
 </head>
 <body class="antialiased leading-relaxed">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
-    <!-- Header -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
+
+    <!-- Header & Controls -->
     <header class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm mb-6 print-card">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Simple Monthly Budget
+            Monthly &amp; Yearly Budget Tracker
           </h1>
           <p class="text-slate-700 mt-1">
-            Easy tracking for income, bills, groceries, and shopping.
+            Daily bill checklist, income, savings &amp; retirement — all saved privately on this device.
           </p>
         </div>
 
-        <!-- Accessibility Text Size Controls -->
+        <!-- Text Size Controls -->
         <div class="no-print flex flex-wrap items-center gap-2" id="font-size-controls" role="group" aria-label="Text size controls">
           <span class="text-sm font-bold text-slate-700 mr-1">Text Size:</span>
           <button type="button" data-font="18px" class="touch-target px-4 py-2 rounded-xl border-2 border-slate-400 font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 focus:outline-none focus:ring-4 focus:ring-blue-500/30" aria-label="Normal text size">A</button>
@@ -73,154 +74,274 @@
         </div>
       </div>
 
+      <!-- Year & Month Selector -->
+      <div class="mt-6 pt-5 border-t-2 border-slate-200 flex flex-col gap-4 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <label for="year-select" class="font-bold text-slate-800">Year:</label>
+            <select id="year-select" class="touch-target px-4 py-2 rounded-xl border-2 border-slate-400 bg-white font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-500/30">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
+            </select>
+          </div>
+          <button id="copy-prev-btn" type="button" class="touch-target px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-400 font-bold focus:outline-none focus:ring-4 focus:ring-amber-400/40">
+            Copy Bills from Previous Month
+          </button>
+        </div>
+
+        <div id="month-tabs" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2" role="tablist" aria-label="Months of the year"></div>
+      </div>
+
       <!-- Collapsible Guide -->
       <div class="mt-5 no-print">
         <button id="guide-toggle-btn" type="button" aria-expanded="false" aria-controls="guide-panel"
           class="touch-target w-full sm:w-auto flex items-center justify-between gap-3 px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-500/30">
-          <span>How to Use This Budget (3 Easy Steps)</span>
+          <span>How to Use Daily (3 Easy Steps)</span>
           <span id="guide-arrow" aria-hidden="true">▾</span>
         </button>
         <div id="guide-panel" class="hidden mt-3 p-5 rounded-xl bg-blue-50 border-2 border-blue-200 text-slate-900">
           <ol class="list-decimal list-inside space-y-2">
-            <li><strong>Add your income:</strong> Enter your monthly paychecks, retirement, or other income.</li>
-            <li><strong>Enter your bills:</strong> Fill in your planned and actual amounts for each category.</li>
-            <li><strong>Check your balance:</strong> Your work saves automatically on this device. Use <strong>Save Backup</strong> to keep an extra copy.</li>
+            <li><strong>Check "Coming Up":</strong> Each morning, look at the yellow/red reminder box to see what bills are due soon.</li>
+            <li><strong>Check off Paid items:</strong> Tap the large <strong>Paid?</strong> box as soon as you pay a bill so you know it's done.</li>
+            <li><strong>Track all year &amp; back up:</strong> Use the month buttons above to plan ahead. Download a <strong>CSV Backup</strong> anytime to open in Excel/Numbers.</li>
           </ol>
         </div>
       </div>
 
       <!-- Action Toolbar -->
       <div id="toolbar-actions" class="mt-6 flex flex-wrap gap-3 no-print">
-        <button type="button" data-action="sample" class="touch-target px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/40">
-          Load Sample Numbers
+        <button type="button" data-action="export-csv" class="touch-target px-5 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/40">
+          Download CSV Backup (Full Year)
         </button>
-        <button type="button" data-action="reset" class="touch-target px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 border-2 border-slate-400 font-bold focus:outline-none focus:ring-4 focus:ring-slate-400/40">
-          Reset to Blank
-        </button>
-        <button type="button" data-action="export" class="touch-target px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/40">
+        <button type="button" data-action="export-json" class="touch-target px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/40">
           Save Backup (.json)
         </button>
         <label class="touch-target cursor-pointer inline-flex items-center justify-center px-5 py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border-2 border-slate-400 font-bold focus-within:ring-4 focus-within:ring-blue-500/30">
-          Load Backup
+          Load Backup (.json)
           <input id="import-file-input" type="file" accept=".json,application/json" class="sr-only" />
         </label>
+        <button type="button" data-action="sample" class="touch-target px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 border-2 border-slate-400 font-bold focus:outline-none focus:ring-4 focus:ring-slate-400/40">
+          Load Sample Month
+        </button>
         <button type="button" data-action="print" class="touch-target px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold focus:outline-none focus:ring-4 focus:ring-slate-500/40">
-          Print / Save PDF Report
+          Print / Save PDF
+        </button>
+        <button type="button" data-action="reset-month" class="touch-target px-5 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-900 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
+          Clear This Month
         </button>
       </div>
     </header>
 
-    <!-- Summary Cards -->
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6" aria-label="Monthly Summary">
+    <!-- Daily Bill Check-In Banner -->
+    <section id="due-alerts-section" class="bg-white border-2 border-amber-400 rounded-2xl p-6 shadow-sm mb-6 print-card" aria-live="polite">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <h2 class="text-xl font-extrabold text-slate-900">
+          Daily Check-In: Bills Due (<span id="active-month-label-alert"></span>)
+        </h2>
+        <span id="paid-progress-badge" class="inline-flex items-center px-4 py-1.5 rounded-full bg-slate-100 border-2 border-slate-300 font-bold text-slate-900">
+          0 of 0 Paid
+        </span>
+      </div>
+      <div id="due-alerts-content" class="space-y-2 text-slate-900 font-medium"></div>
+    </section>
+
+    <!-- Summary Cards: This Month + Savings vs In/Out -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6" aria-label="Monthly Summary">
       <div class="bg-white border-2 border-slate-300 rounded-2xl p-6 shadow-sm print-card">
-        <p class="text-slate-700 font-bold">Total Income</p>
+        <p class="text-slate-700 font-bold">Money Coming In</p>
         <p id="total-income" class="text-3xl font-extrabold text-emerald-700 mt-1">$0.00</p>
+        <p class="text-slate-600 mt-1 text-sm font-semibold">YTD: <span id="ytd-income">$0.00</span></p>
       </div>
+
       <div class="bg-white border-2 border-slate-300 rounded-2xl p-6 shadow-sm print-card">
-        <p class="text-slate-700 font-bold">Total Actual Spending</p>
+        <p class="text-slate-700 font-bold">Money Going Out</p>
         <p id="total-actual" class="text-3xl font-extrabold text-slate-900 mt-1">$0.00</p>
-        <p class="text-slate-600 mt-1 text-sm font-semibold">Planned: <span id="total-planned">$0.00</span></p>
+        <p class="text-slate-600 mt-1 text-sm font-semibold">Planned: <span id="total-planned">$0.00</span> | YTD: <span id="ytd-expense">$0.00</span></p>
       </div>
+
       <div class="bg-white border-2 border-slate-300 rounded-2xl p-6 shadow-sm print-card" aria-live="polite">
-        <p class="text-slate-700 font-bold">Remaining Money</p>
+        <p class="text-slate-700 font-bold">Left Over This Month</p>
         <p id="remaining-money" class="text-3xl font-extrabold text-blue-700 mt-1">$0.00</p>
-        <p id="remaining-message" class="text-slate-700 mt-1 text-sm font-semibold">Enter your income and bills to see what is left.</p>
+        <p id="remaining-message" class="text-slate-700 mt-1 text-sm font-semibold">Add income and bills below.</p>
+      </div>
+
+      <div class="bg-white border-2 border-emerald-400 rounded-2xl p-6 shadow-sm print-card">
+        <p class="text-slate-700 font-bold">Savings &amp; Retirement</p>
+        <p id="total-savings" class="text-3xl font-extrabold text-emerald-800 mt-1">$0.00</p>
+        <p id="savings-vs-out" class="text-slate-700 mt-1 text-sm font-semibold">No outgoing bills yet.</p>
       </div>
     </section>
 
-    <!-- Main Grid -->
+    <!-- Main Layout -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <!-- Left: Income & Expenses -->
+      <!-- Left Column: Income & Expenses -->
       <div class="lg:col-span-8 space-y-6">
+
+        <!-- Expenses Checklist Section -->
+        <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card" aria-labelledby="expense-heading">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+              <h2 id="expense-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+                Monthly Bills &amp; Expenses (<span id="active-month-label-exp"></span>)
+              </h2>
+              <p class="text-sm text-slate-600 mt-0.5">Tap <strong>Paid?</strong> when completed. Set a due date for daily reminders.</p>
+            </div>
+            <button id="add-expense-btn" type="button" class="no-print touch-target px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/40">
+              + Add Bill / Expense
+            </button>
+          </div>
+          <div id="expense-list" class="space-y-4"></div>
+        </section>
+
         <!-- Income Section -->
         <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card" aria-labelledby="income-heading">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-            <h2 id="income-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">Monthly Income</h2>
+            <h2 id="income-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Money Coming In (<span id="active-month-label-inc"></span>)
+            </h2>
             <button id="add-income-btn" type="button" class="no-print touch-target px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/40">
               + Add Income
             </button>
           </div>
           <div id="income-list" class="space-y-4"></div>
         </section>
-
-        <!-- Expenses Section -->
-        <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card" aria-labelledby="expense-heading">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-            <h2 id="expense-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">Monthly Expenses</h2>
-            <button id="add-expense-btn" type="button" class="no-print touch-target px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/40">
-              + Add Category
-            </button>
-          </div>
-          <div id="expense-list" class="space-y-4"></div>
-        </section>
       </div>
 
-      <!-- Right: Chart -->
-      <aside class="lg:col-span-4">
-        <div class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card lg:sticky lg:top-6">
+      <!-- Right Column: Savings & Chart -->
+      <aside class="lg:col-span-4 space-y-6">
+        <!-- Savings & Retirement Buckets (No bank names required) -->
+        <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card" aria-labelledby="savings-heading">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 id="savings-heading" class="text-xl sm:text-2xl font-extrabold text-slate-900">Savings &amp; Retirement</h2>
+            <button id="add-savings-btn" type="button" class="no-print touch-target px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/40">
+              + Add
+            </button>
+          </div>
+          <p class="text-sm text-slate-600 mb-4">Keep general labels only (no bank names or account numbers).</p>
+          <div id="savings-list" class="space-y-3"></div>
+        </section>
+
+        <!-- Donut Chart -->
+        <section class="bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card">
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-4">Spending Breakdown</h2>
           <div class="relative w-full max-w-xs mx-auto">
             <canvas id="budgetChart" aria-label="Spending breakdown donut chart" role="img"></canvas>
           </div>
           <p id="chart-empty-msg" class="text-center text-slate-600 mt-4 font-medium">
-            Add actual spending amounts to see your chart.
+            Enter actual spending amounts to see your chart.
           </p>
-        </div>
+        </section>
       </aside>
     </div>
+
+    <!-- Full-Year Overview Table -->
+    <section class="mt-6 bg-white border-2 border-slate-300 rounded-2xl p-6 sm:p-8 shadow-sm print-card">
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-4">
+        Full-Year Summary (<span id="ytd-year-label">2026</span>)
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b-2 border-slate-300 text-slate-700">
+              <th class="py-3 pr-4 font-bold">Month</th>
+              <th class="py-3 px-4 font-bold">Income</th>
+              <th class="py-3 px-4 font-bold">Spending</th>
+              <th class="py-3 px-4 font-bold">Left Over</th>
+              <th class="py-3 pl-4 font-bold">Bills Paid</th>
+            </tr>
+          </thead>
+          <tbody id="yearly-table-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
   <!-- Mobile Sticky Bottom Bar -->
   <div class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 text-white border-t-2 border-slate-700 px-5 pt-3 mobile-sticky-bar shadow-lg z-40 no-print" aria-live="polite">
     <div class="flex items-center justify-between gap-4">
-      <span class="font-bold text-slate-200">Remaining:</span>
+      <span class="font-bold text-slate-200">Left Over:</span>
       <span id="mobile-remaining" class="text-2xl font-extrabold text-white">$0.00</span>
     </div>
   </div>
 
   <script>
     (function () {
-      const STORAGE_KEY = 'moms_simple_budget_v2';
+      const STORAGE_KEY = 'moms_yearly_budget_v1';
       const FONT_KEY = 'moms_simple_budget_font';
+      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-      const defaultState = {
-        income: [
-          { id: 'inc-1', name: 'Primary Income', amount: '' },
-          { id: 'inc-2', name: 'Other Income', amount: '' }
-        ],
-        expenses: [
-          { id: 'exp-1', name: 'House Payment', planned: '', actual: '' },
-          { id: 'exp-2', name: 'Car Payment', planned: '', actual: '' },
-          { id: 'exp-3', name: 'Insurance', planned: '', actual: '' },
-          { id: 'exp-4', name: 'Utilities', planned: '', actual: '' },
-          { id: 'exp-5', name: 'Groceries', planned: '', actual: '' },
-          { id: 'exp-6', name: 'Retail & Shopping', planned: '', actual: '' }
-        ]
-      };
-
-      let state = loadState();
-      let chartInstance = null;
-
-      function loadState() {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (!saved) return JSON.parse(JSON.stringify(defaultState));
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed.income) && Array.isArray(parsed.expenses)) {
-            return parsed;
-          }
-        } catch (err) {
-          // Ignore storage errors and use default
-        }
-        return JSON.parse(JSON.stringify(defaultState));
+      const now = new Date();
+      let activeYear = String(now.getFullYear());
+      let activeMonth = now.getMonth(); // 0..11
+      if (!['2025','2026','2027','2028','2029','2030'].includes(activeYear)) {
+        activeYear = '2026';
       }
 
-      function saveState() {
+      function createDefaultMonth() {
+        return {
+          income: [
+            { id: uid('inc'), name: 'Primary Income', amount: '' },
+            { id: uid('inc'), name: 'Other Income', amount: '' }
+          ],
+          expenses: [
+            { id: uid('exp'), name: 'House Payment', planned: '', actual: '', dueDate: '', paid: false },
+            { id: uid('exp'), name: 'Car Payment', planned: '', actual: '', dueDate: '', paid: false },
+            { id: uid('exp'), name: 'Insurance', planned: '', actual: '', dueDate: '', paid: false },
+            { id: uid('exp'), name: 'Utilities', planned: '', actual: '', dueDate: '', paid: false },
+            { id: uid('exp'), name: 'Groceries', planned: '', actual: '', dueDate: '', paid: false },
+            { id: uid('exp'), name: 'Retail & Shopping', planned: '', actual: '', dueDate: '', paid: false }
+          ]
+        };
+      }
+
+      function createDefaultStore() {
+        return {
+          savings: [
+            { id: uid('sav'), label: 'Emergency Savings', balance: '' },
+            { id: uid('sav'), label: 'Retirement Account', balance: '' }
+          ],
+          years: {}
+        };
+      }
+
+      let store = loadStore();
+      let chartInstance = null;
+
+      function uid(prefix) {
+        return prefix + '-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+      }
+
+      function loadStore() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          // Ignore quota/privacy errors
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object' && parsed.years) {
+              if (!Array.isArray(parsed.savings)) parsed.savings = createDefaultStore().savings;
+              return parsed;
+            }
+          }
+        } catch (err) {}
+        return createDefaultStore();
+      }
+
+      function saveStore() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        } catch (err) {}
+      }
+
+      function getMonthData(year, monthIndex) {
+        if (!store.years[year]) store.years[year] = {};
+        if (!store.years[year][monthIndex]) {
+          store.years[year][monthIndex] = createDefaultMonth();
         }
+        return store.years[year][monthIndex];
       }
 
       function parseMoney(val) {
@@ -229,10 +350,7 @@
       }
 
       function formatCurrency(num) {
-        return new Intl.NumberFormat('en-US', {
-          style: 'currency',
-          currency: 'USD'
-        }).format(num);
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
       }
 
       function escapeAttr(str) {
@@ -243,23 +361,39 @@
           .replace(/>/g, '&gt;');
       }
 
-      function uid(prefix) {
-        return prefix + '-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
+      function renderMonthTabs() {
+        const tabs = document.getElementById('month-tabs');
+        tabs.innerHTML = MONTHS.map((m, idx) => {
+          const isActive = idx === activeMonth;
+          return `<button type="button" role="tab" aria-selected="${isActive}" data-month="${idx}"
+            class="touch-target px-2 py-2 rounded-xl border-2 font-bold text-center focus:outline-none focus:ring-4 focus:ring-blue-500/30 ${
+              isActive
+                ? 'bg-blue-700 text-white border-blue-800'
+                : 'bg-slate-100 text-slate-900 border-slate-300 hover:bg-slate-200'
+            }">${m}</button>`;
+        }).join('');
+
+        const label = `${MONTH_FULL[activeMonth]} ${activeYear}`;
+        document.getElementById('active-month-label-alert').textContent = label;
+        document.getElementById('active-month-label-exp').textContent = label;
+        document.getElementById('active-month-label-inc').textContent = label;
+        document.getElementById('ytd-year-label').textContent = activeYear;
       }
 
       function renderIncome() {
+        const data = getMonthData(activeYear, activeMonth);
         const container = document.getElementById('income-list');
-        container.innerHTML = state.income.map(item => `
+        container.innerHTML = data.income.map(item => `
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-4 rounded-xl bg-slate-50 border-2 border-slate-200" data-id="${escapeAttr(item.id)}">
             <div class="sm:col-span-6">
               <label class="block text-sm font-bold text-slate-700 mb-1">Income Source</label>
               <input type="text" data-field="name" value="${escapeAttr(item.name)}"
                 autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="e.g. Paycheck"
+                placeholder="e.g. Paycheck, Social Security"
                 class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
             </div>
             <div class="sm:col-span-4">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Monthly Amount ($)</label>
+              <label class="block text-sm font-bold text-slate-700 mb-1">Amount ($)</label>
               <input type="text" inputmode="decimal" data-field="amount" value="${escapeAttr(item.amount)}"
                 autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
                 placeholder="0.00"
@@ -276,33 +410,52 @@
       }
 
       function renderExpenses() {
+        const data = getMonthData(activeYear, activeMonth);
         const container = document.getElementById('expense-list');
-        container.innerHTML = state.expenses.map(item => `
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-4 rounded-xl bg-slate-50 border-2 border-slate-200" data-id="${escapeAttr(item.id)}">
-            <div class="sm:col-span-4">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Category</label>
-              <input type="text" data-field="name" value="${escapeAttr(item.name)}"
-                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="e.g. Groceries"
-                class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+        container.innerHTML = data.expenses.map(item => `
+          <div class="p-4 rounded-xl border-2 transition-colors ${item.paid ? 'bg-emerald-50 border-emerald-400' : 'bg-slate-50 border-slate-200'}" data-id="${escapeAttr(item.id)}">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-5">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Category / Bill</label>
+                <input type="text" data-field="name" value="${escapeAttr(item.name)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                  placeholder="e.g. House Payment"
+                  class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Due Date</label>
+                <input type="date" data-field="dueDate" value="${escapeAttr(item.dueDate)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true"
+                  class="touch-target w-full px-3 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Planned ($)</label>
+                <input type="text" inputmode="decimal" data-field="planned" value="${escapeAttr(item.planned)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                  placeholder="0.00"
+                  class="touch-target w-full px-3 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-sm font-bold text-slate-700 mb-1">Actual ($)</label>
+                <input type="text" inputmode="decimal" data-field="actual" value="${escapeAttr(item.actual)}"
+                  autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                  placeholder="0.00"
+                  class="touch-target w-full px-3 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
+              </div>
             </div>
-            <div class="sm:col-span-3">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Planned ($)</label>
-              <input type="text" inputmode="decimal" data-field="planned" value="${escapeAttr(item.planned)}"
-                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="0.00"
-                class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-sm font-bold text-slate-700 mb-1">Actual ($)</label>
-              <input type="text" inputmode="decimal" data-field="actual" value="${escapeAttr(item.actual)}"
-                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
-                placeholder="0.00"
-                class="touch-target w-full px-4 py-3 rounded-xl border-2 border-slate-400 bg-white text-slate-900 font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/30" />
-            </div>
-            <div class="sm:col-span-2 flex justify-end no-print">
+
+            <div class="mt-3 pt-3 border-t border-slate-300/70 flex flex-wrap items-center justify-between gap-3 no-print">
+              <label class="touch-target inline-flex items-center gap-3 cursor-pointer px-4 py-2 rounded-xl border-2 font-bold ${
+                item.paid
+                  ? 'bg-emerald-700 text-white border-emerald-800'
+                  : 'bg-white text-slate-900 border-slate-400 hover:bg-slate-100'
+              }">
+                <input type="checkbox" data-field="paid" ${item.paid ? 'checked' : ''} class="w-6 h-6 accent-emerald-600 cursor-pointer" />
+                <span>${item.paid ? 'Paid ✓' : 'Mark as Paid'}</span>
+              </label>
+
               <button type="button" data-action="delete-expense" aria-label="Delete ${escapeAttr(item.name)}"
-                class="touch-target w-full sm:w-auto px-4 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
+                class="touch-target px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold focus:outline-none focus:ring-4 focus:ring-red-400/40">
                 Delete
               </button>
             </div>
@@ -310,91 +463,221 @@
         `).join('');
       }
 
-      function updateSummaryAndChart() {
-        const totalIncome = state.income.reduce((sum, i) => sum + parseMoney(i.amount), 0);
-        const totalPlanned = state.expenses.reduce((sum, e) => sum + parseMoney(e.planned), 0);
-        const totalActual = state.expenses.reduce((sum, e) => sum + parseMoney(e.actual), 0);
+      function renderSavings() {
+        const container = document.getElementById('savings-list');
+        container.innerHTML = store.savings.map(item => `
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border-2 border-emerald-200 space-y-2" data-id="${escapeAttr(item.id)}">
+            <div class="flex items-center justify-between gap-2">
+              <input type="text" data-field="label" value="${escapeAttr(item.label)}"
+                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                placeholder="e.g. Retirement"
+                class="touch-target flex-1 px-3 py-2 rounded-xl border-2 border-slate-300 bg-white font-semibold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/30" />
+              <button type="button" data-action="delete-savings" aria-label="Delete ${escapeAttr(item.label)}"
+                class="no-print touch-target px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border-2 border-red-300 font-bold">
+                ×
+              </button>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Current Balance ($)</label>
+              <input type="text" inputmode="decimal" data-field="balance" value="${escapeAttr(item.balance)}"
+                autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                placeholder="0.00"
+                class="touch-target w-full px-3 py-2 rounded-xl border-2 border-slate-400 bg-white font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/30" />
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function updateSummariesAndChart() {
+        const data = getMonthData(activeYear, activeMonth);
+        const totalIncome = data.income.reduce((s, i) => s + parseMoney(i.amount), 0);
+        const totalPlanned = data.expenses.reduce((s, e) => s + parseMoney(e.planned), 0);
+        const totalActual = data.expenses.reduce((s, e) => s + parseMoney(e.actual), 0);
         const remaining = totalIncome - totalActual;
+        const totalSavings = store.savings.reduce((s, x) => s + parseMoney(x.balance), 0);
+
+        // Year-to-date totals
+        let ytdIncome = 0;
+        let ytdExpense = 0;
+        const yearObj = store.years[activeYear] || {};
+        Object.values(yearObj).forEach(m => {
+          ytdIncome += (m.income || []).reduce((s, i) => s + parseMoney(i.amount), 0);
+          ytdExpense += (m.expenses || []).reduce((s, e) => s + parseMoney(e.actual), 0);
+        });
 
         document.getElementById('total-income').textContent = formatCurrency(totalIncome);
         document.getElementById('total-planned').textContent = formatCurrency(totalPlanned);
         document.getElementById('total-actual').textContent = formatCurrency(totalActual);
+        document.getElementById('ytd-income').textContent = formatCurrency(ytdIncome);
+        document.getElementById('ytd-expense').textContent = formatCurrency(ytdExpense);
+        document.getElementById('total-savings').textContent = formatCurrency(totalSavings);
+
+        const savingsMsg = document.getElementById('savings-vs-out');
+        if (totalActual > 0 && totalSavings > 0) {
+          const monthsCovered = (totalSavings / totalActual).toFixed(1);
+          savingsMsg.textContent = `Covers ~${monthsCovered} months of spending.`;
+        } else if (totalSavings > 0) {
+          savingsMsg.textContent = `Add monthly bills to see coverage.`;
+        } else {
+          savingsMsg.textContent = `Add balances in the right column.`;
+        }
 
         const remEl = document.getElementById('remaining-money');
         const mobileRemEl = document.getElementById('mobile-remaining');
         const msgEl = document.getElementById('remaining-message');
-
         remEl.textContent = formatCurrency(remaining);
         mobileRemEl.textContent = formatCurrency(remaining);
 
         if (totalIncome === 0 && totalActual === 0) {
           remEl.className = 'text-3xl font-extrabold text-blue-700 mt-1';
-          msgEl.textContent = 'Enter your income and bills to see what is left.';
+          msgEl.textContent = 'Add income and bills below.';
         } else if (remaining > 0) {
           remEl.className = 'text-3xl font-extrabold text-emerald-700 mt-1';
-          msgEl.textContent = 'Great job! You have money left over this month.';
+          msgEl.textContent = 'Positive cash flow this month!';
         } else if (remaining === 0) {
           remEl.className = 'text-3xl font-extrabold text-blue-700 mt-1';
-          msgEl.textContent = 'Every dollar is accounted for—you broke even.';
+          msgEl.textContent = 'You broke even this month.';
         } else {
           remEl.className = 'text-3xl font-extrabold text-red-700 mt-1';
-          msgEl.textContent = 'Your spending is higher than your income right now.';
+          msgEl.textContent = 'Spending exceeds income.';
         }
 
-        // Update Chart.js
-        const labels = [];
-        const data = [];
-        const colors = ['#1d4ed8', '#047857', '#b45309', '#6d28d9', '#be123c', '#0f766e', '#334155', '#4f46e5'];
+        // Daily Due Alerts & Paid Progress
+        const totalBills = data.expenses.length;
+        const paidCount = data.expenses.filter(e => e.paid).length;
+        document.getElementById('paid-progress-badge').textContent = `${paidCount} of ${totalBills} Paid`;
 
-        state.expenses.forEach(exp => {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const unpaidWithDates = data.expenses
+          .filter(e => !e.paid && e.dueDate)
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        const unpaidNoDates = data.expenses.filter(e => !e.paid && !e.dueDate);
+
+        const alertBox = document.getElementById('due-alerts-content');
+        if (totalBills === 0) {
+          alertBox.innerHTML = '<p class="text-slate-600">No bills added for this month yet.</p>';
+        } else if (paidCount === totalBills) {
+          alertBox.innerHTML = '<p class="text-emerald-800 font-bold">All bills for this month are checked off as Paid! 🎉</p>';
+        } else {
+          const itemsHtml = unpaidWithDates.map(e => {
+            const isOverdue = e.dueDate < todayStr;
+            const isDueToday = e.dueDate === todayStr;
+            const badge = isOverdue
+              ? '<span class="px-2 py-0.5 rounded bg-red-600 text-white text-xs font-bold">PAST DUE</span>'
+              : isDueToday
+              ? '<span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">DUE TODAY</span>'
+              : '<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 text-xs font-bold">UPCOMING</span>';
+            const amt = parseMoney(e.actual) || parseMoney(e.planned);
+            return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+              <span>${badge} <strong>${escapeAttr(e.name || 'Unnamed Bill')}</strong> — Due ${e.dueDate}</span>
+              <span class="font-bold">${amt > 0 ? formatCurrency(amt) : ''}</span>
+            </div>`;
+          }).join('');
+
+          const undatedNote = unpaidNoDates.length > 0
+            ? `<p class="text-sm text-slate-600 mt-2">${unpaidNoDates.length} unpaid item(s) have no due date set yet (${unpaidNoDates.map(x => escapeAttr(x.name || 'Unnamed')).join(', ')}).</p>`
+            : '';
+          alertBox.innerHTML = (itemsHtml || '<p class="text-slate-700">No upcoming dated bills right now.</p>') + undatedNote;
+        }
+
+        // Full-year summary table
+        const tbody = document.getElementById('yearly-table-body');
+        tbody.innerHTML = MONTHS.map((mName, idx) => {
+          const m = (store.years[activeYear] || {})[idx];
+          const inc = m ? (m.income || []).reduce((s, i) => s + parseMoney(i.amount), 0) : 0;
+          const exp = m ? (m.expenses || []).reduce((s, e) => s + parseMoney(e.actual), 0) : 0;
+          const paid = m ? (m.expenses || []).filter(e => e.paid).length : 0;
+          const tot = m ? (m.expenses || []).length : 0;
+          const left = inc - exp;
+          const rowClass = idx === activeMonth ? 'bg-blue-50 font-bold' : '';
+          return `<tr class="${rowClass}">
+            <td class="py-2.5 pr-4">${MONTH_FULL[idx]}</td>
+            <td class="py-2.5 px-4 text-emerald-700">${formatCurrency(inc)}</td>
+            <td class="py-2.5 px-4">${formatCurrency(exp)}</td>
+            <td class="py-2.5 px-4 ${left < 0 ? 'text-red-700' : 'text-blue-800'}">${formatCurrency(left)}</td>
+            <td class="py-2.5 pl-4">${tot > 0 ? `${paid}/${tot}` : '—'}</td>
+          </tr>`;
+        }).join('');
+
+        // Chart.js update
+        const labels = [];
+        const chartData = [];
+        const colors = ['#1d4ed8', '#047857', '#b45309', '#6d28d9', '#be123c', '#0f766e', '#334155', '#4f46e5'];
+        data.expenses.forEach(exp => {
           const val = parseMoney(exp.actual);
           if (val > 0) {
             labels.push(exp.name || 'Unnamed');
-            data.push(val);
+            chartData.push(val);
           }
         });
 
         const emptyMsg = document.getElementById('chart-empty-msg');
-        if (data.length === 0) {
-          emptyMsg.classList.remove('hidden');
-        } else {
-          emptyMsg.classList.add('hidden');
-        }
+        emptyMsg.classList.toggle('hidden', chartData.length > 0);
 
         const ctx = document.getElementById('budgetChart');
         if (!ctx || typeof Chart === 'undefined') return;
-
         if (chartInstance) {
           chartInstance.data.labels = labels;
-          chartInstance.data.datasets[0].data = data;
+          chartInstance.data.datasets[0].data = chartData;
           chartInstance.update();
         } else {
           chartInstance = new Chart(ctx, {
             type: 'doughnut',
             data: {
               labels,
-              datasets: [{
-                data,
-                backgroundColor: colors,
-                borderWidth: 2,
-                borderColor: '#ffffff'
-              }]
+              datasets: [{ data: chartData, backgroundColor: colors, borderWidth: 2, borderColor: '#ffffff' }]
             },
             options: {
               responsive: true,
               plugins: {
-                legend: {
-                  position: 'bottom',
-                  labels: {
-                    font: { size: 14, weight: 'bold' },
-                    color: '#0f172a',
-                    padding: 14
-                  }
-                }
+                legend: { position: 'bottom', labels: { font: { size: 14, weight: 'bold' }, color: '#0f172a', padding: 14 } }
               }
             }
           });
         }
+      }
+
+      function renderAll() {
+        renderMonthTabs();
+        renderIncome();
+        renderExpenses();
+        renderSavings();
+        updateSummariesAndChart();
+      }
+
+      function csvCell(val) {
+        const str = String(val ?? '');
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+
+      function exportFullYearCSV() {
+        const rows = [['Year', 'Month', 'Type', 'Name', 'Planned', 'Actual/Balance', 'Due Date', 'Paid']];
+        const yObj = store.years[activeYear] || {};
+        MONTHS.forEach((mName, idx) => {
+          const m = yObj[idx];
+          if (!m) return;
+          (m.income || []).forEach(i => {
+            if (i.name || i.amount) {
+              rows.push([activeYear, MONTH_FULL[idx], 'Income', i.name, '', i.amount, '', '']);
+            }
+          });
+          (m.expenses || []).forEach(e => {
+            if (e.name || e.planned || e.actual || e.dueDate) {
+              rows.push([activeYear, MONTH_FULL[idx], 'Expense', e.name, e.planned, e.actual, e.dueDate, e.paid ? 'Paid' : 'Unpaid']);
+            }
+          });
+        });
+        store.savings.forEach(s => {
+          rows.push([activeYear, 'Snapshot', 'Savings/Retirement', s.label, '', s.balance, '', '']);
+        });
+        const csvContent = rows.map(r => r.map(csvCell).join(',')).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `budget-report-${activeYear}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
       }
 
       function applyFontSize(size) {
@@ -411,19 +694,52 @@
       }
 
       function init() {
-        const savedFont = (() => {
-          try { return localStorage.getItem(FONT_KEY) || '18px'; } catch (e) { return '18px'; }
-        })();
+        document.getElementById('year-select').value = activeYear;
+        const savedFont = (() => { try { return localStorage.getItem(FONT_KEY) || '18px'; } catch (e) { return '18px'; } })();
         applyFontSize(savedFont);
-        renderIncome();
-        renderExpenses();
-        updateSummaryAndChart();
+        renderAll();
 
-        // Font size switcher (delegated)
-        document.getElementById('font-size-controls').addEventListener('click', (e) => {
+        // Text size
+        document.getElementById('font-size-controls').addEventListener('click', e => {
           const btn = e.target.closest('button[data-font]');
+          if (btn) applyFontSize(btn.getAttribute('data-font'));
+        });
+
+        // Year select
+        document.getElementById('year-select').addEventListener('change', e => {
+          activeYear = e.target.value;
+          renderAll();
+        });
+
+        // Month tabs
+        document.getElementById('month-tabs').addEventListener('click', e => {
+          const btn = e.target.closest('button[data-month]');
           if (!btn) return;
-          applyFontSize(btn.getAttribute('data-font'));
+          activeMonth = Number(btn.getAttribute('data-month'));
+          renderAll();
+        });
+
+        // Copy bills from previous month
+        document.getElementById('copy-prev-btn').addEventListener('click', () => {
+          let prevYear = activeYear;
+          let prevMonth = activeMonth - 1;
+          if (prevMonth < 0) {
+            prevMonth = 11;
+            prevYear = String(Number(activeYear) - 1);
+          }
+          const prevData = (store.years[prevYear] || {})[prevMonth];
+          if (!prevData) {
+            alert('No saved data found for the previous month.');
+            return;
+          }
+          if (!confirm(`Copy bills & income from ${MONTH_FULL[prevMonth]} ${prevYear} into ${MONTH_FULL[activeMonth]} ${activeYear}? (Paid checkmarks will reset to unpaid.)`)) return;
+          const cur = getMonthData(activeYear, activeMonth);
+          cur.income = (prevData.income || []).map(i => ({ id: uid('inc'), name: i.name, amount: i.amount }));
+          cur.expenses = (prevData.expenses || []).map(e => ({
+            id: uid('exp'), name: e.name, planned: e.planned, actual: '', dueDate: '', paid: false
+          }));
+          saveStore();
+          renderAll();
         });
 
         // Guide toggle
@@ -431,72 +747,73 @@
         const guidePanel = document.getElementById('guide-panel');
         const guideArrow = document.getElementById('guide-arrow');
         guideBtn.addEventListener('click', () => {
-          const isHidden = guidePanel.classList.toggle('hidden');
-          guideBtn.setAttribute('aria-expanded', String(!isHidden));
-          guideArrow.textContent = isHidden ? '▾' : '▴';
+          const hidden = guidePanel.classList.toggle('hidden');
+          guideBtn.setAttribute('aria-expanded', String(!hidden));
+          guideArrow.textContent = hidden ? '▾' : '▴';
         });
 
-        // Toolbar actions (delegated)
-        document.getElementById('toolbar-actions').addEventListener('click', (e) => {
+        // Toolbar actions
+        document.getElementById('toolbar-actions').addEventListener('click', e => {
           const btn = e.target.closest('button[data-action]');
           if (!btn) return;
           const action = btn.getAttribute('data-action');
-
-          if (action === 'sample') {
-            state = {
-              income: [
-                { id: uid('inc'), name: 'Primary Income', amount: '4200' },
-                { id: uid('inc'), name: 'Other Income', amount: '350' }
-              ],
-              expenses: [
-                { id: uid('exp'), name: 'House Payment', planned: '1650', actual: '1650' },
-                { id: uid('exp'), name: 'Car Payment', planned: '380', actual: '380' },
-                { id: uid('exp'), name: 'Insurance', planned: '220', actual: '220' },
-                { id: uid('exp'), name: 'Utilities', planned: '280', actual: '265' },
-                { id: uid('exp'), name: 'Groceries', planned: '550', actual: '520' },
-                { id: uid('exp'), name: 'Retail & Shopping', planned: '250', actual: '310' }
-              ]
-            };
-            saveState();
-            renderIncome();
-            renderExpenses();
-            updateSummaryAndChart();
-          } else if (action === 'reset') {
-            if (!confirm('Clear all numbers and reset to a blank budget?')) return;
-            state = JSON.parse(JSON.stringify(defaultState));
-            saveState();
-            renderIncome();
-            renderExpenses();
-            updateSummaryAndChart();
-          } else if (action === 'export') {
-            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          if (action === 'export-csv') {
+            exportFullYearCSV();
+          } else if (action === 'export-json') {
+            const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'monthly-budget-backup.json';
+            a.download = `yearly-budget-backup-${activeYear}.json`;
             a.click();
             URL.revokeObjectURL(url);
           } else if (action === 'print') {
             window.print();
+          } else if (action === 'reset-month') {
+            if (!confirm(`Clear all numbers for ${MONTH_FULL[activeMonth]} ${activeYear}?`)) return;
+            store.years[activeYear][activeMonth] = createDefaultMonth();
+            saveStore();
+            renderAll();
+          } else if (action === 'sample') {
+            const m = getMonthData(activeYear, activeMonth);
+            const mm = String(activeMonth + 1).padStart(2, '0');
+            m.income = [
+              { id: uid('inc'), name: 'Primary Income', amount: '4200' },
+              { id: uid('inc'), name: 'Other Income', amount: '350' }
+            ];
+            m.expenses = [
+              { id: uid('exp'), name: 'House Payment', planned: '1650', actual: '1650', dueDate: `${activeYear}-${mm}-01`, paid: true },
+              { id: uid('exp'), name: 'Car Payment', planned: '380', actual: '380', dueDate: `${activeYear}-${mm}-15`, paid: true },
+              { id: uid('exp'), name: 'Insurance', planned: '220', actual: '220', dueDate: `${activeYear}-${mm}-20`, paid: false },
+              { id: uid('exp'), name: 'Utilities', planned: '280', actual: '265', dueDate: `${activeYear}-${mm}-25`, paid: false },
+              { id: uid('exp'), name: 'Groceries', planned: '550', actual: '520', dueDate: '', paid: false },
+              { id: uid('exp'), name: 'Retail & Shopping', planned: '250', actual: '310', dueDate: '', paid: false }
+            ];
+            if (store.savings.every(s => !s.balance)) {
+              store.savings = [
+                { id: uid('sav'), label: 'Emergency Savings', balance: '12500' },
+                { id: uid('sav'), label: 'Retirement Account', balance: '85000' }
+              ];
+            }
+            saveStore();
+            renderAll();
           }
         });
 
         // Import JSON backup
-        document.getElementById('import-file-input').addEventListener('change', (e) => {
+        document.getElementById('import-file-input').addEventListener('change', e => {
           const file = e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = (ev) => {
+          reader.onload = ev => {
             try {
               const parsed = JSON.parse(ev.target.result);
-              if (Array.isArray(parsed.income) && Array.isArray(parsed.expenses)) {
-                state = parsed;
-                saveState();
-                renderIncome();
-                renderExpenses();
-                updateSummaryAndChart();
+              if (parsed && parsed.years) {
+                store = parsed;
+                saveStore();
+                renderAll();
               } else {
-                alert('That file does not look like a valid budget backup.');
+                alert('That file does not look like a valid yearly budget backup.');
               }
             } catch (err) {
               alert('Could not read that backup file.');
@@ -508,61 +825,76 @@
 
         // Add buttons
         document.getElementById('add-income-btn').addEventListener('click', () => {
-          state.income.push({ id: uid('inc'), name: '', amount: '' });
-          saveState();
-          renderIncome();
-          updateSummaryAndChart();
+          getMonthData(activeYear, activeMonth).income.push({ id: uid('inc'), name: '', amount: '' });
+          saveStore(); renderIncome(); updateSummariesAndChart();
         });
-
         document.getElementById('add-expense-btn').addEventListener('click', () => {
-          state.expenses.push({ id: uid('exp'), name: '', planned: '', actual: '' });
-          saveState();
-          renderExpenses();
-          updateSummaryAndChart();
+          getMonthData(activeYear, activeMonth).expenses.push({ id: uid('exp'), name: '', planned: '', actual: '', dueDate: '', paid: false });
+          saveStore(); renderExpenses(); updateSummariesAndChart();
+        });
+        document.getElementById('add-savings-btn').addEventListener('click', () => {
+          store.savings.push({ id: uid('sav'), label: 'Savings Bucket', balance: '' });
+          saveStore(); renderSavings(); updateSummariesAndChart();
         });
 
-        // Income list event delegation
+        // Delegated Income events
         const incomeList = document.getElementById('income-list');
-        incomeList.addEventListener('input', (e) => {
+        incomeList.addEventListener('input', e => {
           const row = e.target.closest('[data-id]');
           const field = e.target.getAttribute('data-field');
           if (!row || !field) return;
-          const item = state.income.find(i => i.id === row.getAttribute('data-id'));
-          if (!item) return;
-          item[field] = e.target.value;
-          saveState();
-          updateSummaryAndChart();
+          const item = getMonthData(activeYear, activeMonth).income.find(i => i.id === row.getAttribute('data-id'));
+          if (item) { item[field] = e.target.value; saveStore(); updateSummariesAndChart(); }
         });
-        incomeList.addEventListener('click', (e) => {
+        incomeList.addEventListener('click', e => {
           const btn = e.target.closest('[data-action="delete-income"]');
           if (!btn) return;
           const row = btn.closest('[data-id]');
-          state.income = state.income.filter(i => i.id !== row.getAttribute('data-id'));
-          saveState();
-          renderIncome();
-          updateSummaryAndChart();
+          const m = getMonthData(activeYear, activeMonth);
+          m.income = m.income.filter(i => i.id !== row.getAttribute('data-id'));
+          saveStore(); renderIncome(); updateSummariesAndChart();
         });
 
-        // Expense list event delegation
+        // Delegated Expense events
         const expenseList = document.getElementById('expense-list');
-        expenseList.addEventListener('input', (e) => {
+        expenseList.addEventListener('input', e => {
           const row = e.target.closest('[data-id]');
           const field = e.target.getAttribute('data-field');
-          if (!row || !field) return;
-          const item = state.expenses.find(x => x.id === row.getAttribute('data-id'));
-          if (!item) return;
-          item[field] = e.target.value;
-          saveState();
-          updateSummaryAndChart();
+          if (!row || !field || field === 'paid') return;
+          const item = getMonthData(activeYear, activeMonth).expenses.find(x => x.id === row.getAttribute('data-id'));
+          if (item) { item[field] = e.target.value; saveStore(); updateSummariesAndChart(); }
         });
-        expenseList.addEventListener('click', (e) => {
+        expenseList.addEventListener('change', e => {
+          const row = e.target.closest('[data-id]');
+          const field = e.target.getAttribute('data-field');
+          if (!row || field !== 'paid') return;
+          const item = getMonthData(activeYear, activeMonth).expenses.find(x => x.id === row.getAttribute('data-id'));
+          if (item) { item.paid = e.target.checked; saveStore(); renderExpenses(); updateSummariesAndChart(); }
+        });
+        expenseList.addEventListener('click', e => {
           const btn = e.target.closest('[data-action="delete-expense"]');
           if (!btn) return;
           const row = btn.closest('[data-id]');
-          state.expenses = state.expenses.filter(x => x.id !== row.getAttribute('data-id'));
-          saveState();
-          renderExpenses();
-          updateSummaryAndChart();
+          const m = getMonthData(activeYear, activeMonth);
+          m.expenses = m.expenses.filter(x => x.id !== row.getAttribute('data-id'));
+          saveStore(); renderExpenses(); updateSummariesAndChart();
+        });
+
+        // Delegated Savings events
+        const savingsList = document.getElementById('savings-list');
+        savingsList.addEventListener('input', e => {
+          const row = e.target.closest('[data-id]');
+          const field = e.target.getAttribute('data-field');
+          if (!row || !field) return;
+          const item = store.savings.find(s => s.id === row.getAttribute('data-id'));
+          if (item) { item[field] = e.target.value; saveStore(); updateSummariesAndChart(); }
+        });
+        savingsList.addEventListener('click', e => {
+          const btn = e.target.closest('[data-action="delete-savings"]');
+          if (!btn) return;
+          const row = btn.closest('[data-id]');
+          store.savings = store.savings.filter(s => s.id !== row.getAttribute('data-id'));
+          saveStore(); renderSavings(); updateSummariesAndChart();
         });
       }
 
